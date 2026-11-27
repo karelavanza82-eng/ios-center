@@ -1,0 +1,6832 @@
+package com.example.data
+
+import android.content.Context
+import android.content.Intent
+import android.provider.Settings
+import com.example.model.QsGridLayout
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+enum class ThemeMode(val id: String, val displayName: String) {
+    SYSTEM("system", "System Default"),
+    LIGHT("light", "Light"),
+    DARK("dark", "Dark");
+
+    companion object {
+        fun fromId(id: String?): ThemeMode =
+            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: SYSTEM
+    }
+}
+
+enum class GlassBackdropMode(val id: String, val label: String) {
+    OFF("off", "Off"),
+    FROSTED("frosted", "Frosted"),
+    LIQUID("liquid", "Liquid");
+
+    companion object {
+        fun fromId(id: String?): GlassBackdropMode =
+            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: OFF
+    }
+}
+
+enum class RefractionStyle(
+    val id: String,
+    val label: String,
+    val shaderIndex: Int,
+    val defaultSensitivity: Float = 0.60f,
+    val defaultScale: Float = 0.50f,
+    val defaultDispersion: Float = 0.60f,
+    val customSliderTitle: String? = null,
+    val customSliderDescription: String? = null,
+    val defaultCustomParam: Float = 0.50f
+) {
+    LIQUID("liquid", "Liquid", 0, defaultSensitivity = 0.50f, defaultScale = 0.50f, defaultDispersion = 0.55f),
+    GRID(
+        id = "grid",
+        label = "Grid",
+        shaderIndex = 1,
+        defaultSensitivity = 0.60f,
+        defaultScale = 0.45f,
+        defaultDispersion = 0.65f,
+        customSliderTitle = "Tile Curvature",
+        customSliderDescription = "Convex spherical pillow dome curvature per tile (0% – 100%)",
+        defaultCustomParam = 0.50f
+    ),
+    RIBBED("ribbed", "Ribbed", 2, defaultSensitivity = 0.65f, defaultScale = 0.45f, defaultDispersion = 0.60f),
+    HEX("hex", "Hex", 3, defaultSensitivity = 0.60f, defaultScale = 0.50f, defaultDispersion = 0.60f),
+    HAMMER(
+        id = "hammer",
+        label = "Hammer",
+        shaderIndex = 4,
+        defaultSensitivity = 0.60f,
+        defaultScale = 0.50f,
+        defaultDispersion = 0.55f,
+        customSliderTitle = "Hammer Depth",
+        customSliderDescription = "Hammered dimple indentation depth & curvature (0% – 100%)",
+        defaultCustomParam = 0.55f
+    ),
+    VORONOI(
+        id = "voronoi",
+        label = "Voronoi",
+        shaderIndex = 5,
+        defaultSensitivity = 0.65f,
+        defaultScale = 0.55f,
+        defaultDispersion = 0.65f,
+        customSliderTitle = "Shard Tilt",
+        customSliderDescription = "Crystal shard facet prism tilt intensity (0% – 100%)",
+        defaultCustomParam = 0.60f
+    ),
+    CHEVRON(
+        id = "chevron",
+        label = "Chevron",
+        shaderIndex = 6,
+        defaultSensitivity = 0.60f,
+        defaultScale = 0.45f,
+        defaultDispersion = 0.60f,
+        customSliderTitle = "Chevron Width",
+        customSliderDescription = "Horizontal zigzag span & V-angle width (0% – 100%)",
+        defaultCustomParam = 0.50f
+    ),
+    WAVY("wavy", "Wavy", 7, defaultSensitivity = 0.65f, defaultScale = 0.50f, defaultDispersion = 0.70f),
+    DIAMOND(
+        id = "diamond",
+        label = "Diamond",
+        shaderIndex = 8,
+        defaultSensitivity = 0.60f,
+        defaultScale = 0.45f,
+        defaultDispersion = 0.60f,
+        customSliderTitle = "Facet Depth",
+        customSliderDescription = "Diamond bevel depth & pyramidal slope (0% – 100%)",
+        defaultCustomParam = 0.55f
+    ),
+    SCALES(
+        id = "scales",
+        label = "Scales",
+        shaderIndex = 9,
+        defaultSensitivity = 0.60f,
+        defaultScale = 0.50f,
+        defaultDispersion = 0.60f,
+        customSliderTitle = "Scallop Curve",
+        customSliderDescription = "Arch curvature & dome profile of overlapping scales (0% – 100%)",
+        defaultCustomParam = 0.55f
+    ),
+    LOUVRE(
+        id = "louvre",
+        label = "Louvre",
+        shaderIndex = 10,
+        defaultSensitivity = 0.65f,
+        defaultScale = 0.45f,
+        defaultDispersion = 0.60f,
+        customSliderTitle = "Prism Ramp",
+        customSliderDescription = "Slat wedge tilt & asymmetric prism slope steepness (0% – 100%)",
+        defaultCustomParam = 0.55f
+    ),
+    PLASMA(
+        id = "plasma",
+        label = "Plasma",
+        shaderIndex = 11,
+        defaultSensitivity = 0.65f,
+        defaultScale = 0.50f,
+        defaultDispersion = 0.70f,
+        customSliderTitle = "Molten Warp",
+        customSliderDescription = "Fluid wave phase coupling & turbulence warp (0% – 100%)",
+        defaultCustomParam = 0.60f
+    ),
+    OCTAGON("octagon", "Octagon", 12, defaultSensitivity = 0.60f, defaultScale = 0.48f, defaultDispersion = 0.65f),
+    SCAN(
+        id = "scan",
+        label = "Scan",
+        shaderIndex = 13,
+        defaultSensitivity = 0.65f,
+        defaultScale = 0.40f,
+        defaultDispersion = 0.60f,
+        customSliderTitle = "Raster Shift",
+        customSliderDescription = "Horizontal scanline phase stagger & raster shear (0% – 100%)",
+        defaultCustomParam = 0.55f
+    );
+
+    companion object {
+        fun fromId(id: String?): RefractionStyle =
+            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: LIQUID
+    }
+}
+
+enum class ComplicationArcMonetMode(val id: String, val label: String) {
+    DEFAULT("default", "Auto (Default)"),
+    PRIMARY("primary", "Primary"),
+    SECONDARY("secondary", "Secondary"),
+    TERTIARY("tertiary", "Tertiary");
+
+    companion object {
+        fun fromId(id: String?): ComplicationArcMonetMode =
+            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: DEFAULT
+    }
+}
+
+enum class QsPanelStyle(val id: String, val displayName: String, val description: String) {
+    DEFAULT("default", "Default (Modern)", "Modern Jetpack Compose dynamic theme layout"),
+    ANDROID_OREO("android_oreo", "Android 8.0 Oreo Style", "Classic Android 8.0 Oreo Quick Settings layout"),
+    ANDROID_MARSHMALLOW("android_marshmallow", "iOS Control Center", "iOS-inspired Control Center layout with media, connectivity, vertical sliders and circular controls"),
+    ANDROID_KITKAT("android_kitkat", "Android 4.4 KitKat Style", "Classic Android 4.4 KitKat Flat Holo Quick Settings layout");
+
+    companion object {
+        fun fromId(id: String?): QsPanelStyle =
+            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: DEFAULT
+    }
+}
+
+enum class ScreenRecordResolution(val id: String, val title: String, val subtitle: String, val targetWidth: Int?) {
+    NATIVE("native", "Native", "Device display resolution", null),
+    RES_1080P("1080p", "1080p Full HD", "1080p (High clarity)", 1080),
+    RES_720P("720p", "720p HD", "720p (Balanced)", 720),
+    RES_480P("480p", "480p SD", "480p (Smaller size)", 480);
+
+    companion object {
+        fun fromId(id: String?): ScreenRecordResolution =
+            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: NATIVE
+    }
+}
+
+enum class ScreenRecordAudioSource(val id: String, val title: String, val subtitle: String) {
+    MUTE("mute", "Mute", "No audio"),
+    INTERNAL("internal", "Internal Audio", "System & app playback"),
+    MIC("mic", "Microphone", "Device microphone"),
+    INTERNAL_AND_MIC("internal_mic", "System + Mic", "Internal audio & microphone");
+
+    companion object {
+        fun fromId(id: String?): ScreenRecordAudioSource =
+            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: MIC
+    }
+}
+
+enum class ScreenRecordFps(val id: String, val fps: Int, val title: String) {
+    FPS_60("60", 60, "60 FPS (Smoother)"),
+    FPS_30("30", 30, "30 FPS (Standard)");
+
+    companion object {
+        fun fromId(id: String?): ScreenRecordFps =
+            entries.firstOrNull { it.id == id } ?: FPS_60
+    }
+}
+
+enum class EditButtonPosition(val id: String, val label: String) {
+    FOOTER("footer", "Footer Only"),
+    HEADER("header", "Header Only"),
+    BOTH("both", "Header & Footer"),
+    NONE("none", "Hidden");
+
+    companion object {
+        fun fromId(id: String?): EditButtonPosition =
+            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: FOOTER
+    }
+}
+
+enum class DatePosition(val id: String, val label: String) {
+    NEXT_TO_TIME("inline", "Next to Time"),
+    BELOW_TIME("below", "Below Time"),
+    HEADER_RIGHT("right", "Header Right"),
+    QQS_PANEL("qqs_panel", "QQS Panel"),
+    HIDDEN("hidden", "Hidden");
+
+    companion object {
+        fun fromId(id: String?): DatePosition =
+            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: BELOW_TIME
+    }
+}
+
+enum class BatteryPercentageLocation(val id: String, val label: String) {
+    HEADER("header", "In Header"),
+    QQS_RIGHT("qqs_right", "In QQS (Right)"),
+    HIDDEN("hidden", "Hidden");
+
+    companion object {
+        fun fromId(id: String?): BatteryPercentageLocation =
+            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: HEADER
+    }
+}
+
+enum class SettingsIconLocation(val id: String, val label: String) {
+    HEADER("header", "In header"),
+    EXPANDED_QS("expanded_qs", "In expanded QS alongside power icon"),
+    CARRIER_RIGHT("carrier_right", "In carrier container at right side"),
+    HIDDEN("hidden", "Hidden");
+
+    companion object {
+        fun fromId(id: String?): SettingsIconLocation =
+            entries.firstOrNull { 
+                it.id.equals(id, ignoreCase = true) ||
+                (it == HEADER && id.equals("in header", ignoreCase = true)) ||
+                (it == EXPANDED_QS && (id.equals("in expanded qs", ignoreCase = true) || id.equals("expanded", ignoreCase = true))) ||
+                (it == CARRIER_RIGHT && id.equals("carrier right", ignoreCase = true))
+            } ?: EXPANDED_QS
+    }
+}
+
+enum class TileShape(val id: String, val label: String, val description: String) {
+    CIRCLE("circle", "Circle", "Classic round tile shape"),
+    SQUIRCLE("squircle", "Squircle", "Rounded square with 14dp corners"),
+    SQUARE("square", "Square", "Sharp square with 4dp corners"),
+    TEARDROP("teardrop", "Teardrop", "Asymmetric teardrop style"),
+    PILL("pill", "12dp Square", "Square with 12dp rounded corners"),
+    CUSTOM_1("custom_1", "Leaf", "Leaf shape with diagonal rounded corners"),
+    CUSTOM_3("custom_3", "Arch", "Arch / dome with rounded top corners"),
+    CUSTOM_8("custom_8", "Hexagon", "Six-sided regular hexagon"),
+    CLOUD("cloud", "Cloud", "Fluffy cloud shape with rounded bumps"),
+    OCTAGON("octagon", "Octagon", "Eight-sided symmetrical polygon"),
+    STAMP("stamp", "Stamp", "Postage stamp style with scalloped edges");
+
+    companion object {
+        fun fromId(id: String?): TileShape =
+            entries.firstOrNull { 
+                it.id.equals(id, ignoreCase = true) || 
+                (it == PILL && (
+                    id.equals("12dp_square", ignoreCase = true) || 
+                    id.equals("12dp square", ignoreCase = true) ||
+                    id.equals("12dp", ignoreCase = true) ||
+                    id.equals("8dp_square", ignoreCase = true) || 
+                    id.equals("8dp square", ignoreCase = true) ||
+                    id.equals("8dp", ignoreCase = true) ||
+                    id.equals("16dp_square", ignoreCase = true) || 
+                    id.equals("16dp square", ignoreCase = true)
+                )) ||
+                (it == CUSTOM_8 && id.equals("hexagon", ignoreCase = true))
+            } ?: CIRCLE
+    }
+}
+
+enum class ProgressBarStyle(val id: String, val label: String, val description: String) {
+    DEFAULT("default", "M3", "Standard Material 3 slider"),
+    STRAIGHT("straight", "Straight", "Clean minimal straight progress bar"),
+    WAVY("wavy", "Wavy", "Android 13/14 squiggly wave progress bar"),
+    ANDROID_12("android_12", "Android 12", "Android 12 thick pill style slider bar");
+
+    companion object {
+        fun fromId(id: String?): ProgressBarStyle =
+            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: DEFAULT
+    }
+}
+
+enum class QsPageIndicatorStyle(val id: String, val label: String, val description: String) {
+    DOTS("dots", "Dots", "Circular page indicator dots"),
+    HORIZONTAL_LINES("horizontal_lines", "Lines", "Horizontal dashes for each page"),
+    DOTS_WITH_ACTIVE_LINE("dots_active_line", "Dots + Line", "Dots for inactive tabs and a line for active"),
+    SLIDING_TRACK("sliding_track", "Sliding Line", "A horizontal line with an active sliding bar");
+
+    companion object {
+        fun fromId(id: String?): QsPageIndicatorStyle =
+            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: DOTS
+    }
+}
+
+enum class QsSliderTarget(val id: String, val label: String) {
+    BRIGHTNESS("brightness", "Brightness"),
+    VOLUME("volume", "Volume"),
+    MEDIA("media", "Media Player");
+
+    companion object {
+        fun fromId(id: String?): QsSliderTarget =
+            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: BRIGHTNESS
+    }
+}
+
+enum class MediaNotificationStyle(val id: String, val title: String, val description: String) {
+    ANDROID_10("android_10", "Android 10", "Classic Android 10 wavy seekbar card"),
+    COMPACT("compact", "Android 6 Style", "Android 6 style compact layout with artwork, song, artist, album, and playback controls");
+
+    companion object {
+        fun fromId(id: String?): MediaNotificationStyle {
+            return entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: ANDROID_10
+        }
+    }
+}
+
+enum class ClearAllFabPosition(val id: String, val label: String) {
+    CENTER("center", "Anchor to center"),
+    LEFT("left", "Anchor to left side"),
+    RIGHT("right", "Anchor to right side");
+
+    companion object {
+        fun fromId(id: String?): ClearAllFabPosition =
+            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: CENTER
+    }
+}
+
+enum class ClearAllFabShape(val id: String, val label: String) {
+    CIRCLE("circle", "Circle"),
+    PILL("pill", "Squircle / Pill"),
+    ROUNDED("rounded", "Rounded Square"),
+    CUT_CORNER("cut_corner", "Cut Corner / Diamond"),
+    STAR("star", "Star / Tile");
+
+    companion object {
+        fun fromId(id: String?): ClearAllFabShape =
+            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: CIRCLE
+    }
+}
+
+enum class ClearAllFabIcon(val id: String, val label: String, val drawableRes: Int) {
+    CLEAR_ALL("clear_all", "Clear All / Sweep", com.example.R.drawable.ic_notif_clear_all),
+    BARS("bars", "Bars / Lines", com.example.R.drawable.ic_notif_bars),
+    BROOM("broom", "Broom / Clean", com.example.R.drawable.ic_notif_broom),
+    DELETE("delete", "Delete / Trash", com.example.R.drawable.ic_notif_trash),
+    DONE_ALL("done_all", "Done All", com.example.R.drawable.ic_notif_done_all),
+    CHECK_CIRCLE("check_circle", "Check Circle", com.example.R.drawable.ic_notif_check_circle),
+    BELL_OFF("bell_off", "Bell Off", com.example.R.drawable.ic_notif_bell_off),
+    SPARKLES("sparkles", "Sparkles", com.example.R.drawable.ic_notif_sparkles),
+    ARCHIVE("archive", "Archive", com.example.R.drawable.ic_notif_archive),
+    LAYERS_CLEAR("layers_clear", "Layers Clear", com.example.R.drawable.ic_notif_layers_clear),
+    PLAYLIST_REMOVE("playlist_remove", "List Dismiss", com.example.R.drawable.ic_notif_playlist_remove),
+    CANCEL("cancel", "Cancel Circle", com.example.R.drawable.ic_notif_cancel),
+    CLOSE("close", "Close / X", com.example.R.drawable.ic_notif_close),
+    BRUSH("brush", "Brush", com.example.R.drawable.ic_notif_brush),
+    DOUBLE_ARROW("double_arrow", "Double Arrow", com.example.R.drawable.ic_notif_double_arrow),
+    REFRESH("refresh", "Refresh", com.example.R.drawable.ic_notif_refresh),
+    ERASER("eraser", "Eraser", com.example.R.drawable.ic_notif_eraser),
+    FIRE("fire", "Flame / Burn", com.example.R.drawable.ic_notif_fire),
+    SPARKLE_CLEAN("sparkle_clean", "Magic Wand", com.example.R.drawable.ic_notif_sparkle_clean),
+    BOLT("bolt", "Lightning / Zap", com.example.R.drawable.ic_notif_bolt),
+    HISTORY_CLEAR("history_clear", "Reset History", com.example.R.drawable.ic_notif_history_toggle),
+    DISMISS("dismiss", "Dismiss Cross", com.example.R.drawable.ic_notif_dismiss),
+    SWEEP("sweep", "Clean Sweep", com.example.R.drawable.ic_notif_sweep),
+    CHECK("check", "Checkmark", com.example.R.drawable.ic_notif_check),
+    STAGGERED_BARS("staggered_bars", "Staggered Bars", com.example.R.drawable.ic_notif_staggered_bars);
+
+    companion object {
+        fun fromId(id: String?): ClearAllFabIcon =
+            entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: CLEAR_ALL
+    }
+}
+
+object PanelPreferences {
+    const val PREFS_NAME = "quickpanel_prefs"
+    private const val KEY_STYLE_INITIALIZED = "style_initialized"
+
+    fun getSafeString(prefs: android.content.SharedPreferences, key: String, defValue: String?): String? {
+        return try {
+            prefs.getString(key, defValue)
+        } catch (_: Exception) {
+            defValue
+        }
+    }
+
+    fun getStyleKey(key: String, style: QsPanelStyle = _panelStyle.value): String =
+        "style_${style.id}_$key"
+
+    private const val KEY_DISABLE_CLEAR_ALL_BG = "disable_clear_all_bg"
+    private const val KEY_DISABLE_CLEAR_ALL_LABEL = "disable_clear_all_label"
+    private const val KEY_CLEAR_ALL_ICON_SIZE = "clear_all_icon_size"
+    private const val KEY_ENABLE_QQS_HORIZONTAL_SCROLL = "enable_qqs_horizontal_scroll"
+    private const val KEY_ENABLE_QQS_COMPLICATIONS_ROW = "enable_qqs_complications_row"
+    private const val KEY_QQS_2X1_COMPLICATION_IDS = "qqs_2x1_complication_ids"
+    private const val KEY_QQS_2X1_HORIZONTAL_LINE = "qqs_2x1_horizontal_line"
+    private const val KEY_QQS_2X1_PERIMETER_PROGRESS = "qqs_2x1_perimeter_progress"
+    private const val KEY_QQS_2X1_ACTIVE_CORNER_DP = "qqs_2x1_active_corner_dp"
+    private const val KEY_QQS_2X1_INACTIVE_CORNER_DP = "qqs_2x1_inactive_corner_dp"
+    private const val KEY_QQS_2X1_TILE_HEIGHT_DP = "qqs_2x1_tile_height_dp"
+    val DEFAULT_QQS_2X1_COMPLICATION_IDS = listOf("comp_battery", "comp_storage")
+    private const val KEY_ENABLE_PANEL_SHADOWS = "enable_panel_shadows"
+    private const val KEY_ENABLE_PANEL_TOP_RIM = "enable_panel_top_rim"
+    private const val KEY_ENABLE_TILE_TOP_RIM = "enable_tile_top_rim"
+    private const val KEY_TOP_RIM_ALPHA = "top_rim_alpha"
+    private const val KEY_PANEL_SHADOW_ELEVATION = "panel_shadow_elevation"
+    private const val KEY_PANEL_SHADOW_OFFSET_Y = "panel_shadow_offset_y"
+    private const val KEY_PANEL_SHADOW_ALPHA = "panel_shadow_alpha"
+    private const val KEY_USE_CLEAR_ALL_FAB = "use_clear_all_fab"
+    private const val KEY_CLEAR_ALL_FAB_POSITION = "clear_all_fab_position"
+    private const val KEY_CLEAR_ALL_FAB_SHAPE = "clear_all_fab_shape"
+    private const val KEY_CLEAR_ALL_FAB_SHAPE_ID = "clear_all_fab_shape_id"
+    private const val KEY_CLEAR_ALL_FAB_ICON = "clear_all_fab_icon"
+    private const val KEY_CLEAR_ALL_FAB_OFFSET_X = "clear_all_fab_offset_x"
+    private const val KEY_CLEAR_ALL_FAB_OFFSET_Y = "clear_all_fab_offset_y"
+    private const val KEY_CLEAR_ALL_FAB_SIZE = "clear_all_fab_size"
+    private const val KEY_THEME_MODE = "theme_mode"
+    private const val KEY_GRID_LAYOUT = "qs_grid_layout"
+    private const val KEY_QQS_TILE_SIZE = "qqs_tile_size"
+    private const val KEY_QQS_TILE_COUNT = "qqs_tile_count"
+    private const val KEY_EDIT_BUTTON_POSITION = "edit_button_position"
+    private const val KEY_SHOW_DATE_IN_QQS_HEADER = "show_date_in_qqs_header"
+    private const val KEY_DATE_POSITION = "date_position"
+    private const val KEY_TILE_SHAPE = "tile_shape"
+    private const val KEY_ENABLED_TILE_SHAPE = "enabled_tile_shape"
+    private const val KEY_DISABLED_TILE_SHAPE = "disabled_tile_shape"
+    private const val KEY_COMPLICATION_TILE_SHAPE = "complication_tile_shape"
+    private const val KEY_INACTIVE_COMPLICATION_TILE_SHAPE = "inactive_complication_tile_shape"
+    private const val KEY_COMPLICATION_ARC_THICKNESS = "complication_arc_thickness"
+    private const val KEY_ACTIVE_SQUARE_SHAPE = "active_square_shape"
+    private const val KEY_TILE_OUTLINE_ENABLED = "tile_outline_enabled"
+    private const val KEY_TILE_OUTLINE_THICKNESS = "tile_outline_thickness"
+    private const val KEY_COMPLICATION_OUTLINE_ENABLED = "complication_outline_enabled"
+    private const val KEY_HIDE_QQS_DRAG_HANDLE = "hide_qqs_drag_handle"
+    private const val KEY_HIDE_QQS_EMPTY_NOTIF_LABELS = "hide_qqs_empty_notif_labels"
+    private const val KEY_SHOW_CARRIER = "show_carrier"
+    private const val KEY_SHOW_CARRIER_DIVIDER = "show_carrier_divider"
+    private const val KEY_HIDE_CARRIER_IN_EXPANDED = "hide_carrier_in_expanded"
+    private const val KEY_BRIGHTNESS_AT_BOTTOM = "brightness_at_bottom"
+    private const val KEY_BRIGHTNESS_IN_QQS = "brightness_in_qqs"
+    private const val KEY_HIDE_BRIGHTNESS_PERCENTAGE = "hide_brightness_percentage"
+    private const val KEY_HIDE_BRIGHTNESS_ICON = "hide_brightness_icon"
+    private const val KEY_SHOW_BRIGHTNESS_PLUS_MINUS = "show_brightness_plus_minus"
+    private const val KEY_SHOW_BRIGHTNESS_CONTROLS_BACKGROUND = "show_brightness_controls_background"
+    private const val KEY_SHOW_BRIGHTNESS_GRADIENT = "show_brightness_gradient"
+    private const val KEY_MIN_BRIGHTNESS = "min_brightness"
+    private const val KEY_MAX_BRIGHTNESS = "max_brightness"
+    private const val KEY_WAVY_PROGRESS_BARS = "wavy_progress_bars"
+    private const val KEY_PROGRESS_BAR_STYLE = "progress_bar_style"
+    private const val KEY_ENABLE_CONTAINER_BLUR = "enable_container_blur"
+    private const val KEY_BLUR_ONLY_BEHIND_QS_CARD = "blur_only_behind_qs_card"
+    private const val KEY_ENABLE_NOTIFICATION_BLUR = "enable_notification_blur"
+    private const val KEY_CONTAINER_BLUR_SENSITIVITY_DP = "container_blur_sensitivity_dp"
+    private const val KEY_CONTAINER_BLUR_TRANSPARENCY = "container_blur_transparency"
+    private const val KEY_INVISIBLE_STATUS_BAR_TRIGGER = "invisible_status_bar_trigger"
+    private const val KEY_FORCE_IMMERSIVE_TRIGGER = "force_immersive_trigger"
+    private const val KEY_OVERRIDE_SYSTEM_QS = "override_system_qs"
+    private const val KEY_STRICT_SHADE_DETECTION = "strict_shade_detection"
+    private const val KEY_AUTO_SYSTEM_PANEL_CLOSING = "auto_system_panel_closing"
+    private const val KEY_STOCK_SHADE_WHITELIST = "stock_shade_whitelist"
+    private const val KEY_CUSTOM_BLACKLIST_PACKAGES = "custom_blacklist_packages"
+    private const val KEY_CUSTOM_BLACKLIST_CLASSES = "custom_blacklist_classes"
+    private const val KEY_DETECTOR_COOLDOWN_MS = "detector_cooldown_ms"
+    private const val KEY_PANEL_REPLACEMENT_DELAY_MS = "panel_replacement_delay_ms"
+    private const val KEY_DRAG_HANDLE_VERTICAL_OFFSET = "drag_handle_vertical_offset"
+    private const val KEY_DRAG_HANDLE_LENGTH = "drag_handle_length"
+    private const val KEY_FORCE_SHOW_MEDIA_PREVIEW = "force_show_media_preview"
+    private const val KEY_ENDLESS_ROOT_MODE = "endless_root_mode"
+    private const val KEY_SHOW_MEDIA_IN_NOTIFICATION_CONTAINER = "show_media_in_notification_container"
+    private const val KEY_MEDIA_NOTIFICATION_STYLE = "media_notification_style"
+    private const val KEY_USE_MEDIA_ARTWORK_COLORS = "use_media_artwork_colors"
+    private const val KEY_ENABLE_CUSTOM_VOLUME_PANEL = "enable_custom_volume_panel"
+    private const val KEY_ANIMATION_SPEED_SCALE = "animation_speed_scale"
+    private const val KEY_DISABLE_PANEL_ANIMATIONS = "disable_panel_animations"
+    private const val KEY_USE_PRIME_CORE_AFFINITY = "use_prime_core_affinity"
+    private const val KEY_SHOW_CUSTOM_HEADER_IMAGE = "show_custom_header_image"
+    private const val KEY_CUSTOM_HEADER_IMAGE_URI = "custom_header_image_uri"
+    private const val KEY_CUSTOM_HEADER_IMAGE_TITLE = "custom_header_image_title"
+    private const val KEY_CUSTOM_HEADER_IMAGE_HEIGHT = "custom_header_image_height"
+    private const val KEY_CUSTOM_HEADER_IMAGE_OPACITY = "custom_header_image_opacity"
+    private const val KEY_SHOW_CUSTOM_HEADER_MONET_GRADIENT = "show_custom_header_monet_gradient"
+    private const val KEY_CUSTOM_HEADER_MONET_GRADIENT_HEIGHT = "custom_header_monet_gradient_height"
+    private const val KEY_SHOW_MONET_SURFACE_BACKGROUND = "show_monet_surface_background"
+    private const val KEY_COLLAPSE_EXPAND_OPTIONS = "collapse_expand_options"
+    private const val KEY_COLLAPSE_EXPAND_SUBHEADERS = "collapse_expand_subheaders"
+    private const val KEY_ANDROID_OREO_STYLE = "android_oreo_style"
+    private const val KEY_PANEL_STYLE = "qs_panel_style"
+
+    private val _panelStyle = MutableStateFlow(QsPanelStyle.ANDROID_MARSHMALLOW)
+    val panelStyle: StateFlow<QsPanelStyle> = _panelStyle.asStateFlow()
+
+    private val _isAndroidOreoStyle = MutableStateFlow(false)
+    val isAndroidOreoStyle: StateFlow<Boolean> = _isAndroidOreoStyle.asStateFlow()
+
+    private val _isAndroidMarshmallowStyle = MutableStateFlow(false)
+    val isAndroidMarshmallowStyle: StateFlow<Boolean> = _isAndroidMarshmallowStyle.asStateFlow()
+
+    private val _isAndroidKitKatStyle = MutableStateFlow(false)
+    val isAndroidKitKatStyle: StateFlow<Boolean> = _isAndroidKitKatStyle.asStateFlow()
+
+    private val _showCustomHeaderImage = MutableStateFlow(false)
+    val showCustomHeaderImage: StateFlow<Boolean> = _showCustomHeaderImage.asStateFlow()
+
+    private val _collapseExpandOptions = MutableStateFlow(false)
+    val collapseExpandOptions: StateFlow<Boolean> = _collapseExpandOptions.asStateFlow()
+
+    private val _collapseExpandSubheaders = MutableStateFlow(false)
+    val collapseExpandSubheaders: StateFlow<Boolean> = _collapseExpandSubheaders.asStateFlow()
+
+    private val _customHeaderImageUri = MutableStateFlow("")
+    val customHeaderImageUri: StateFlow<String> = _customHeaderImageUri.asStateFlow()
+
+    private val _customHeaderImageTitle = MutableStateFlow("Header Banner")
+    val customHeaderImageTitle: StateFlow<String> = _customHeaderImageTitle.asStateFlow()
+
+    private val _customHeaderImageHeight = MutableStateFlow(85f)
+    val customHeaderImageHeight: StateFlow<Float> = _customHeaderImageHeight.asStateFlow()
+
+    private val _customHeaderImageOpacity = MutableStateFlow(1.0f)
+    val customHeaderImageOpacity: StateFlow<Float> = _customHeaderImageOpacity.asStateFlow()
+
+    private val _showCustomHeaderMonetGradient = MutableStateFlow(false)
+    val showCustomHeaderMonetGradient: StateFlow<Boolean> = _showCustomHeaderMonetGradient.asStateFlow()
+
+    private val _customHeaderMonetGradientHeight = MutableStateFlow(85f)
+    val customHeaderMonetGradientHeight: StateFlow<Float> = _customHeaderMonetGradientHeight.asStateFlow()
+
+    private val _showMonetSurfaceBackground = MutableStateFlow(false)
+    val showMonetSurfaceBackground: StateFlow<Boolean> = _showMonetSurfaceBackground.asStateFlow()
+
+    private val _monetSurfaceTransparency = MutableStateFlow(0.0f)
+    val monetSurfaceTransparency: StateFlow<Float> = _monetSurfaceTransparency.asStateFlow()
+
+    private val _glassBackdropMode = MutableStateFlow(GlassBackdropMode.OFF)
+    val glassBackdropMode: StateFlow<GlassBackdropMode> = _glassBackdropMode.asStateFlow()
+
+    private val _enableGlassRefraction = MutableStateFlow(false)
+    val enableGlassRefraction: StateFlow<Boolean> = _enableGlassRefraction.asStateFlow()
+
+    private val _glassRefractionSensitivity = MutableStateFlow(0.5f)
+    val glassRefractionSensitivity: StateFlow<Float> = _glassRefractionSensitivity.asStateFlow()
+
+    private val _refractionStyle = MutableStateFlow(RefractionStyle.LIQUID)
+    val refractionStyle: StateFlow<RefractionStyle> = _refractionStyle.asStateFlow()
+
+    private val _refractionStyleSensitivities = MutableStateFlow(
+        RefractionStyle.entries.associateWith { it.defaultSensitivity }
+    )
+    val refractionStyleSensitivities: StateFlow<Map<RefractionStyle, Float>> =
+        _refractionStyleSensitivities.asStateFlow()
+
+    private val _refractionStyleScales = MutableStateFlow(
+        RefractionStyle.entries.associateWith { it.defaultScale }
+    )
+    val refractionStyleScales: StateFlow<Map<RefractionStyle, Float>> =
+        _refractionStyleScales.asStateFlow()
+
+    private val _refractionStyleDispersions = MutableStateFlow(
+        RefractionStyle.entries.associateWith { it.defaultDispersion }
+    )
+    val refractionStyleDispersions: StateFlow<Map<RefractionStyle, Float>> =
+        _refractionStyleDispersions.asStateFlow()
+
+    private val _glassRefractionScale = MutableStateFlow(RefractionStyle.LIQUID.defaultScale)
+    val glassRefractionScale: StateFlow<Float> = _glassRefractionScale.asStateFlow()
+
+    private val _glassRefractionDispersion = MutableStateFlow(RefractionStyle.LIQUID.defaultDispersion)
+    val glassRefractionDispersion: StateFlow<Float> = _glassRefractionDispersion.asStateFlow()
+
+    private val _refractionStyleCustomParams = MutableStateFlow(
+        RefractionStyle.entries.associateWith { it.defaultCustomParam }
+    )
+    val refractionStyleCustomParams: StateFlow<Map<RefractionStyle, Float>> =
+        _refractionStyleCustomParams.asStateFlow()
+
+    private val _glassRefractionCustomParam = MutableStateFlow(RefractionStyle.LIQUID.defaultCustomParam)
+    val glassRefractionCustomParam: StateFlow<Float> = _glassRefractionCustomParam.asStateFlow()
+
+    private val _diamondCrossedCut = MutableStateFlow(false)
+    val diamondCrossedCut: StateFlow<Boolean> = _diamondCrossedCut.asStateFlow()
+
+    private val _dynamicRefraction = MutableStateFlow(false)
+    val dynamicRefraction: StateFlow<Boolean> = _dynamicRefraction.asStateFlow()
+
+    fun isGlassBackdropSupported(): Boolean =
+        android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.BAKLAVA
+
+    fun effectiveGlassBackdropMode(): GlassBackdropMode =
+        if (isGlassBackdropSupported()) _glassBackdropMode.value else GlassBackdropMode.OFF
+
+    fun isFrostedGlassActive(): Boolean =
+        effectiveGlassBackdropMode() == GlassBackdropMode.FROSTED
+
+    fun isLiquidGlassActive(): Boolean =
+        effectiveGlassBackdropMode() == GlassBackdropMode.LIQUID
+
+    fun isAnyGlassActive(): Boolean =
+        effectiveGlassBackdropMode() != GlassBackdropMode.OFF
+
+    private const val KEY_MONET_SURFACE_TRANSPARENCY = "monet_surface_transparency"
+    private const val KEY_GLASS_BACKDROP_MODE = "glass_backdrop_mode"
+    private const val KEY_ENABLE_GLASS_REFRACTION = "enable_glass_refraction"
+    private const val KEY_GLASS_REFRACTION_SENSITIVITY = "glass_refraction_sensitivity"
+    private const val KEY_REFRACTION_STYLE = "glass_refraction_style"
+    private const val KEY_GLASS_PERFORMANCE_MODE = "glass_performance_mode"
+    private const val KEY_DIAMOND_CROSSED_CUT = "glass_refraction_diamond_crossed_cut"
+    private const val KEY_DYNAMIC_REFRACTION = "glass_dynamic_refraction"
+
+    fun refractionSensitivityKey(style: RefractionStyle): String = "glass_refraction_sens_${style.id}"
+    fun refractionScaleKey(style: RefractionStyle): String = "glass_refraction_scale_${style.id}"
+    fun refractionDispersionKey(style: RefractionStyle): String = "glass_refraction_dispersion_${style.id}"
+    fun refractionCustomParamKey(style: RefractionStyle): String = "glass_refraction_param_${style.id}"
+
+    private const val KEY_SHOW_HEADER_COMPLICATIONS = "show_header_complications"
+    private const val KEY_COMPLICATION_SUBLINE_PLACEMENT = "complication_subline_placement"
+    private const val KEY_FOOTER_ICON_BACKGROUND = "footer_icon_background"
+    private const val KEY_FOOTER_OUTER_SPACING = "footer_outer_spacing"
+    private const val KEY_FOOTER_OUTER_CORNER = "footer_outer_corner"
+    private const val KEY_FOOTER_INNER_CORNER = "footer_inner_corner"
+    private const val KEY_FOOTER_SPACING = "footer_spacing"
+
+    private const val KEY_DATE_BACKGROUND_ENABLED = "date_background_enabled"
+    private const val KEY_DATE_BACKGROUND_CORNER = "date_background_corner"
+    private const val KEY_BATTERY_BACKGROUND_ENABLED = "battery_background_enabled"
+    private const val KEY_BATTERY_BACKGROUND_CORNER = "battery_background_corner"
+    private const val KEY_CLOCK_BACKGROUND_ENABLED = "clock_background_enabled"
+    private const val KEY_CLOCK_BACKGROUND_CORNER = "clock_background_corner"
+    private const val KEY_CARRIER_BACKGROUND_ENABLED = "carrier_background_enabled"
+    private const val KEY_CARRIER_BACKGROUND_CORNER = "carrier_background_corner"
+    private const val KEY_QS_PAGE_INDICATOR_STYLE = "qs_page_indicator_style"
+    private const val KEY_PI_ACTIVE_LINE_THICKNESS = "pi_active_line_thickness"
+    private const val KEY_PI_INACTIVE_LINE_THICKNESS = "pi_inactive_line_thickness"
+    private const val KEY_PI_ACTIVE_LINE_WIDTH = "pi_active_line_width"
+    private const val KEY_PI_INACTIVE_LINE_WIDTH = "pi_inactive_line_width"
+    private const val KEY_PI_ACTIVE_DOT_RADIUS = "pi_active_dot_radius"
+    private const val KEY_PI_INACTIVE_DOT_RADIUS = "pi_inactive_dot_radius"
+    private const val KEY_PI_ACTIVE_SLIDING_THICKNESS = "pi_active_sliding_thickness"
+    private const val KEY_PI_INACTIVE_SLIDING_THICKNESS = "pi_inactive_sliding_thickness"
+    private const val KEY_MOVE_COLLAPSE_TO_QQS_FOOTER = "move_collapse_to_qqs_footer"
+    private const val KEY_CARRIER_DIVIDER_AS_LINE = "carrier_divider_as_line"
+
+    private val _showHeaderComplications = MutableStateFlow(true)
+    val showHeaderComplications: StateFlow<Boolean> = _showHeaderComplications.asStateFlow()
+
+    private val _complicationSublinePlacement = MutableStateFlow(com.example.model.ComplicationSublinePlacement.INSIDE_RING)
+    val complicationSublinePlacement: StateFlow<com.example.model.ComplicationSublinePlacement> = _complicationSublinePlacement.asStateFlow()
+
+    private val _footerIconBackground = MutableStateFlow(false)
+    val footerIconBackground: StateFlow<Boolean> = _footerIconBackground.asStateFlow()
+
+    private val _footerOuterSpacing = MutableStateFlow(false)
+    val footerOuterSpacing: StateFlow<Boolean> = _footerOuterSpacing.asStateFlow()
+
+    private val _footerOuterCorner = MutableStateFlow(10.0f)
+    val footerOuterCorner: StateFlow<Float> = _footerOuterCorner.asStateFlow()
+
+    private val _footerInnerCorner = MutableStateFlow(3.0f)
+    val footerInnerCorner: StateFlow<Float> = _footerInnerCorner.asStateFlow()
+
+    private val _footerSpacing = MutableStateFlow(3.0f)
+    val footerSpacing: StateFlow<Float> = _footerSpacing.asStateFlow()
+
+    private val _dateBackgroundEnabled = MutableStateFlow(false)
+    val dateBackgroundEnabled: StateFlow<Boolean> = _dateBackgroundEnabled.asStateFlow()
+
+    private val _dateBackgroundCorner = MutableStateFlow(10.0f)
+    val dateBackgroundCorner: StateFlow<Float> = _dateBackgroundCorner.asStateFlow()
+
+    private val _batteryBackgroundEnabled = MutableStateFlow(false)
+    val batteryBackgroundEnabled: StateFlow<Boolean> = _batteryBackgroundEnabled.asStateFlow()
+
+    private val _batteryBackgroundCorner = MutableStateFlow(10.0f)
+    val batteryBackgroundCorner: StateFlow<Float> = _batteryBackgroundCorner.asStateFlow()
+
+    private val _clockBackgroundEnabled = MutableStateFlow(false)
+    val clockBackgroundEnabled: StateFlow<Boolean> = _clockBackgroundEnabled.asStateFlow()
+
+    private val _clockBackgroundCorner = MutableStateFlow(10.0f)
+    val clockBackgroundCorner: StateFlow<Float> = _clockBackgroundCorner.asStateFlow()
+
+    private val _carrierBackgroundEnabled = MutableStateFlow(false)
+    val carrierBackgroundEnabled: StateFlow<Boolean> = _carrierBackgroundEnabled.asStateFlow()
+
+    private val _carrierBackgroundCorner = MutableStateFlow(10.0f)
+    val carrierBackgroundCorner: StateFlow<Float> = _carrierBackgroundCorner.asStateFlow()
+
+    private val _qsPageIndicatorStyle = MutableStateFlow(QsPageIndicatorStyle.DOTS)
+    val qsPageIndicatorStyle: StateFlow<QsPageIndicatorStyle> = _qsPageIndicatorStyle.asStateFlow()
+
+    private val _piActiveLineThickness = MutableStateFlow(4.0f)
+    val piActiveLineThickness: StateFlow<Float> = _piActiveLineThickness.asStateFlow()
+
+    private val _piInactiveLineThickness = MutableStateFlow(3.0f)
+    val piInactiveLineThickness: StateFlow<Float> = _piInactiveLineThickness.asStateFlow()
+
+    private val _piActiveLineWidth = MutableStateFlow(22.0f)
+    val piActiveLineWidth: StateFlow<Float> = _piActiveLineWidth.asStateFlow()
+
+    private val _piInactiveLineWidth = MutableStateFlow(12.0f)
+    val piInactiveLineWidth: StateFlow<Float> = _piInactiveLineWidth.asStateFlow()
+
+    private val _piActiveDotRadius = MutableStateFlow(3.5f)
+    val piActiveDotRadius: StateFlow<Float> = _piActiveDotRadius.asStateFlow()
+
+    private val _piInactiveDotRadius = MutableStateFlow(2.5f)
+    val piInactiveDotRadius: StateFlow<Float> = _piInactiveDotRadius.asStateFlow()
+
+    private val _piActiveSlidingThickness = MutableStateFlow(4.0f)
+    val piActiveSlidingThickness: StateFlow<Float> = _piActiveSlidingThickness.asStateFlow()
+
+    private val _piInactiveSlidingThickness = MutableStateFlow(4.0f)
+    val piInactiveSlidingThickness: StateFlow<Float> = _piInactiveSlidingThickness.asStateFlow()
+
+    private val _moveCollapseToQqsFooter = MutableStateFlow(false)
+    val moveCollapseToQqsFooter: StateFlow<Boolean> = _moveCollapseToQqsFooter.asStateFlow()
+
+    private val _carrierDividerAsLine = MutableStateFlow(false)
+    val carrierDividerAsLine: StateFlow<Boolean> = _carrierDividerAsLine.asStateFlow()
+
+    fun setFooterIconBackground(context: Context, enabled: Boolean) {
+        _footerIconBackground.value = enabled
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_FOOTER_ICON_BACKGROUND, enabled).apply()
+    }
+
+    fun setFooterOuterSpacing(context: Context, enabled: Boolean) {
+        _footerOuterSpacing.value = enabled
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        if (!enabled) {
+            _footerInnerCorner.value = 0f
+            _footerSpacing.value = 0f
+            prefs.edit()
+                .putBoolean(KEY_FOOTER_OUTER_SPACING, false)
+                .putFloat(KEY_FOOTER_INNER_CORNER, 0f)
+                .putFloat(KEY_FOOTER_SPACING, 0f)
+                .apply()
+        } else {
+            if (_footerInnerCorner.value == 0f) _footerInnerCorner.value = 3f
+            if (_footerSpacing.value == 0f) _footerSpacing.value = 3f
+            prefs.edit()
+                .putBoolean(KEY_FOOTER_OUTER_SPACING, true)
+                .putFloat(KEY_FOOTER_INNER_CORNER, _footerInnerCorner.value)
+                .putFloat(KEY_FOOTER_SPACING, _footerSpacing.value)
+                .apply()
+        }
+    }
+
+    fun setFooterOuterCorner(context: Context, value: Float) {
+        _footerOuterCorner.value = value
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putFloat(KEY_FOOTER_OUTER_CORNER, value).apply()
+    }
+
+    fun setFooterInnerCorner(context: Context, value: Float) {
+        _footerInnerCorner.value = value
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putFloat(KEY_FOOTER_INNER_CORNER, value).apply()
+        if (value > 0f && !_footerOuterSpacing.value) {
+            _footerOuterSpacing.value = true
+            prefs.edit().putBoolean(KEY_FOOTER_OUTER_SPACING, true).apply()
+        } else if (value == 0f && _footerSpacing.value == 0f && _footerOuterSpacing.value) {
+            _footerOuterSpacing.value = false
+            prefs.edit().putBoolean(KEY_FOOTER_OUTER_SPACING, false).apply()
+        }
+    }
+
+    fun setFooterSpacing(context: Context, value: Float) {
+        _footerSpacing.value = value
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putFloat(KEY_FOOTER_SPACING, value).apply()
+        if (value > 0f && !_footerOuterSpacing.value) {
+            _footerOuterSpacing.value = true
+            prefs.edit().putBoolean(KEY_FOOTER_OUTER_SPACING, true).apply()
+        } else if (value == 0f && _footerInnerCorner.value == 0f && _footerOuterSpacing.value) {
+            _footerOuterSpacing.value = false
+            prefs.edit().putBoolean(KEY_FOOTER_OUTER_SPACING, false).apply()
+        }
+    }
+
+    fun setDateBackgroundEnabled(context: Context, enabled: Boolean) {
+        _dateBackgroundEnabled.value = enabled
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_DATE_BACKGROUND_ENABLED, enabled).apply()
+    }
+
+    fun setDateBackgroundCorner(context: Context, value: Float) {
+        val clamped = value.coerceIn(0f, 24f)
+        _dateBackgroundCorner.value = clamped
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putFloat(KEY_DATE_BACKGROUND_CORNER, clamped).apply()
+    }
+
+    fun setBatteryBackgroundEnabled(context: Context, enabled: Boolean) {
+        _batteryBackgroundEnabled.value = enabled
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_BATTERY_BACKGROUND_ENABLED, enabled).apply()
+    }
+
+    fun setBatteryBackgroundCorner(context: Context, value: Float) {
+        val clamped = value.coerceIn(0f, 24f)
+        _batteryBackgroundCorner.value = clamped
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putFloat(KEY_BATTERY_BACKGROUND_CORNER, clamped).apply()
+    }
+
+    fun setClockBackgroundEnabled(context: Context, enabled: Boolean) {
+        _clockBackgroundEnabled.value = enabled
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_CLOCK_BACKGROUND_ENABLED, enabled).apply()
+    }
+
+    fun setClockBackgroundCorner(context: Context, value: Float) {
+        val clamped = value.coerceIn(0f, 24f)
+        _clockBackgroundCorner.value = clamped
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putFloat(KEY_CLOCK_BACKGROUND_CORNER, clamped).apply()
+    }
+
+    fun setCarrierBackgroundEnabled(context: Context, enabled: Boolean) {
+        _carrierBackgroundEnabled.value = enabled
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_CARRIER_BACKGROUND_ENABLED, enabled).apply()
+    }
+
+    fun setCarrierBackgroundCorner(context: Context, value: Float) {
+        val clamped = value.coerceIn(0f, 24f)
+        _carrierBackgroundCorner.value = clamped
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putFloat(KEY_CARRIER_BACKGROUND_CORNER, clamped).apply()
+    }
+
+    fun setQsPageIndicatorStyle(context: Context, style: QsPageIndicatorStyle) {
+        _qsPageIndicatorStyle.value = style
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putString(KEY_QS_PAGE_INDICATOR_STYLE, style.id).apply()
+    }
+
+    fun setPiActiveLineThickness(context: Context, value: Float) {
+        val clamped = value.coerceIn(1f, 10f)
+        _piActiveLineThickness.value = clamped
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putFloat(KEY_PI_ACTIVE_LINE_THICKNESS, clamped).apply()
+    }
+
+    fun setPiInactiveLineThickness(context: Context, value: Float) {
+        val clamped = value.coerceIn(1f, 10f)
+        _piInactiveLineThickness.value = clamped
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putFloat(KEY_PI_INACTIVE_LINE_THICKNESS, clamped).apply()
+    }
+
+    fun setPiActiveLineWidth(context: Context, value: Float) {
+        val clamped = value.coerceIn(8f, 48f)
+        _piActiveLineWidth.value = clamped
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putFloat(KEY_PI_ACTIVE_LINE_WIDTH, clamped).apply()
+    }
+
+    fun setPiInactiveLineWidth(context: Context, value: Float) {
+        val clamped = value.coerceIn(4f, 32f)
+        _piInactiveLineWidth.value = clamped
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putFloat(KEY_PI_INACTIVE_LINE_WIDTH, clamped).apply()
+    }
+
+    fun setPiActiveDotRadius(context: Context, value: Float) {
+        val clamped = value.coerceIn(1.5f, 8f)
+        _piActiveDotRadius.value = clamped
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putFloat(KEY_PI_ACTIVE_DOT_RADIUS, clamped).apply()
+    }
+
+    fun setPiInactiveDotRadius(context: Context, value: Float) {
+        val clamped = value.coerceIn(1.0f, 6f)
+        _piInactiveDotRadius.value = clamped
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putFloat(KEY_PI_INACTIVE_DOT_RADIUS, clamped).apply()
+    }
+
+    fun setPiActiveSlidingThickness(context: Context, value: Float) {
+        val clamped = value.coerceIn(1f, 12f)
+        _piActiveSlidingThickness.value = clamped
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putFloat(KEY_PI_ACTIVE_SLIDING_THICKNESS, clamped).apply()
+    }
+
+    fun setPiInactiveSlidingThickness(context: Context, value: Float) {
+        val clamped = value.coerceIn(1f, 12f)
+        _piInactiveSlidingThickness.value = clamped
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit().putFloat(KEY_PI_INACTIVE_SLIDING_THICKNESS, clamped).apply()
+    }
+
+    // Per-Element Monet Accent Color Preferences (false = Primary, true = Tertiary)
+    private const val KEY_ELEM_SURFACE_BG_TERTIARY = "elem_surface_bg_tertiary"
+    private const val KEY_ELEM_PANEL_CONTAINER_TERTIARY = "elem_panel_container_tertiary"
+    private const val KEY_ELEM_NOTIF_CONTAINER_TERTIARY = "elem_notif_container_tertiary"
+    private const val KEY_ELEM_HEADER_GRADIENT_TERTIARY = "elem_header_gradient_tertiary"
+    private const val KEY_ELEM_QS_TILES_TERTIARY = "elem_qs_tiles_tertiary"
+    private const val KEY_ELEM_INACTIVE_TILES_TERTIARY = "elem_inactive_tiles_tertiary"
+    private const val KEY_ELEM_INACTIVE_TILES_PRIMARY = "elem_inactive_tiles_primary"
+    private const val KEY_ELEM_SLIDERS_TERTIARY = "elem_sliders_tertiary"
+    private const val KEY_ELEM_MISC_ELEMENTS_TERTIARY = "elem_misc_elements_tertiary"
+    private const val KEY_ELEM_CLEAR_ALL_TERTIARY = "elem_clear_all_tertiary"
+    private const val KEY_DISABLE_MONET_NOTIF_TEXT = "disable_monet_notif_text"
+
+    private const val KEY_ELEM_SURFACE_BG_HUE = "elem_surface_bg_hue"
+    private const val KEY_ELEM_SURFACE_BG_SAT = "elem_surface_bg_sat"
+    private const val KEY_ELEM_SURFACE_BG_VAL = "elem_surface_bg_val"
+
+    private const val KEY_ELEM_PANEL_CONTAINER_HUE = "elem_panel_container_hue"
+    private const val KEY_ELEM_PANEL_CONTAINER_SAT = "elem_panel_container_sat"
+    private const val KEY_ELEM_PANEL_CONTAINER_VAL = "elem_panel_container_val"
+
+    private const val KEY_ELEM_HEADER_GRADIENT_HUE = "elem_header_gradient_hue"
+    private const val KEY_ELEM_HEADER_GRADIENT_SAT = "elem_header_gradient_sat"
+    private const val KEY_ELEM_HEADER_GRADIENT_VAL = "elem_header_gradient_val"
+
+    private const val KEY_ELEM_QS_TILES_HUE = "elem_qs_tiles_hue"
+    private const val KEY_ELEM_QS_TILES_SAT = "elem_qs_tiles_sat"
+    private const val KEY_ELEM_QS_TILES_VAL = "elem_qs_tiles_val"
+
+    private const val KEY_ELEM_INACTIVE_TILES_HUE = "elem_inactive_tiles_hue"
+    private const val KEY_ELEM_INACTIVE_TILES_SAT = "elem_inactive_tiles_sat"
+    private const val KEY_ELEM_INACTIVE_TILES_VAL = "elem_inactive_tiles_val"
+
+    private const val KEY_ELEM_SLIDERS_HUE = "elem_sliders_hue"
+    private const val KEY_ELEM_SLIDERS_SAT = "elem_sliders_sat"
+    private const val KEY_ELEM_SLIDERS_VAL = "elem_sliders_val"
+
+    private const val KEY_ELEM_MISC_ELEMENTS_HUE = "elem_misc_elements_hue"
+    private const val KEY_ELEM_MISC_ELEMENTS_SAT = "elem_misc_elements_sat"
+    private const val KEY_ELEM_MISC_ELEMENTS_VAL = "elem_misc_elements_val"
+
+    private const val KEY_ELEM_CLEAR_ALL_HUE = "elem_clear_all_hue"
+    private const val KEY_ELEM_CLEAR_ALL_SAT = "elem_clear_all_sat"
+    private const val KEY_ELEM_CLEAR_ALL_VAL = "elem_clear_all_val"
+
+    // Per-mode keys: Light mode
+    private const val KEY_ELEM_SURFACE_BG_TERTIARY_LIGHT = "elem_surface_bg_tertiary_light"
+    private const val KEY_ELEM_PANEL_CONTAINER_TERTIARY_LIGHT = "elem_panel_container_tertiary_light"
+    private const val KEY_ELEM_HEADER_GRADIENT_TERTIARY_LIGHT = "elem_header_gradient_tertiary_light"
+    private const val KEY_ELEM_QS_TILES_TERTIARY_LIGHT = "elem_qs_tiles_tertiary_light"
+    private const val KEY_ELEM_INACTIVE_TILES_TERTIARY_LIGHT = "elem_inactive_tiles_tertiary_light"
+    private const val KEY_ELEM_INACTIVE_TILES_PRIMARY_LIGHT = "elem_inactive_tiles_primary_light"
+    private const val KEY_ELEM_SLIDERS_TERTIARY_LIGHT = "elem_sliders_tertiary_light"
+    private const val KEY_ELEM_MISC_ELEMENTS_TERTIARY_LIGHT = "elem_misc_elements_tertiary_light"
+    private const val KEY_ELEM_CLEAR_ALL_TERTIARY_LIGHT = "elem_clear_all_tertiary_light"
+
+    private const val KEY_ELEM_SURFACE_BG_HUE_LIGHT = "elem_surface_bg_hue_light"
+    private const val KEY_ELEM_SURFACE_BG_SAT_LIGHT = "elem_surface_bg_sat_light"
+    private const val KEY_ELEM_SURFACE_BG_VAL_LIGHT = "elem_surface_bg_val_light"
+
+    private const val KEY_ELEM_PANEL_CONTAINER_HUE_LIGHT = "elem_panel_container_hue_light"
+    private const val KEY_ELEM_PANEL_CONTAINER_SAT_LIGHT = "elem_panel_container_sat_light"
+    private const val KEY_ELEM_PANEL_CONTAINER_VAL_LIGHT = "elem_panel_container_val_light"
+
+    private const val KEY_ELEM_HEADER_GRADIENT_HUE_LIGHT = "elem_header_gradient_hue_light"
+    private const val KEY_ELEM_HEADER_GRADIENT_SAT_LIGHT = "elem_header_gradient_sat_light"
+    private const val KEY_ELEM_HEADER_GRADIENT_VAL_LIGHT = "elem_header_gradient_val_light"
+
+    private const val KEY_ELEM_QS_TILES_HUE_LIGHT = "elem_qs_tiles_hue_light"
+    private const val KEY_ELEM_QS_TILES_SAT_LIGHT = "elem_qs_tiles_sat_light"
+    private const val KEY_ELEM_QS_TILES_VAL_LIGHT = "elem_qs_tiles_val_light"
+
+    private const val KEY_ELEM_INACTIVE_TILES_HUE_LIGHT = "elem_inactive_tiles_hue_light"
+    private const val KEY_ELEM_INACTIVE_TILES_SAT_LIGHT = "elem_inactive_tiles_sat_light"
+    private const val KEY_ELEM_INACTIVE_TILES_VAL_LIGHT = "elem_inactive_tiles_val_light"
+
+    private const val KEY_ELEM_SLIDERS_HUE_LIGHT = "elem_sliders_hue_light"
+    private const val KEY_ELEM_SLIDERS_SAT_LIGHT = "elem_sliders_sat_light"
+    private const val KEY_ELEM_SLIDERS_VAL_LIGHT = "elem_sliders_val_light"
+
+    private const val KEY_ELEM_MISC_ELEMENTS_HUE_LIGHT = "elem_misc_elements_hue_light"
+    private const val KEY_ELEM_MISC_ELEMENTS_SAT_LIGHT = "elem_misc_elements_sat_light"
+    private const val KEY_ELEM_MISC_ELEMENTS_VAL_LIGHT = "elem_misc_elements_val_light"
+
+    private const val KEY_ELEM_CLEAR_ALL_HUE_LIGHT = "elem_clear_all_hue_light"
+    private const val KEY_ELEM_CLEAR_ALL_SAT_LIGHT = "elem_clear_all_sat_light"
+    private const val KEY_ELEM_CLEAR_ALL_VAL_LIGHT = "elem_clear_all_val_light"
+
+    // Per-mode keys: Dark mode
+    private const val KEY_ELEM_SURFACE_BG_TERTIARY_DARK = "elem_surface_bg_tertiary_dark"
+    private const val KEY_ELEM_PANEL_CONTAINER_TERTIARY_DARK = "elem_panel_container_tertiary_dark"
+    private const val KEY_ELEM_HEADER_GRADIENT_TERTIARY_DARK = "elem_header_gradient_tertiary_dark"
+    private const val KEY_ELEM_QS_TILES_TERTIARY_DARK = "elem_qs_tiles_tertiary_dark"
+    private const val KEY_ELEM_INACTIVE_TILES_TERTIARY_DARK = "elem_inactive_tiles_tertiary_dark"
+    private const val KEY_ELEM_INACTIVE_TILES_PRIMARY_DARK = "elem_inactive_tiles_primary_dark"
+    private const val KEY_ELEM_SLIDERS_TERTIARY_DARK = "elem_sliders_tertiary_dark"
+    private const val KEY_ELEM_MISC_ELEMENTS_TERTIARY_DARK = "elem_misc_elements_tertiary_dark"
+    private const val KEY_ELEM_CLEAR_ALL_TERTIARY_DARK = "elem_clear_all_tertiary_dark"
+
+    private const val KEY_ELEM_SURFACE_BG_HUE_DARK = "elem_surface_bg_hue_dark"
+    private const val KEY_ELEM_SURFACE_BG_SAT_DARK = "elem_surface_bg_sat_dark"
+    private const val KEY_ELEM_SURFACE_BG_VAL_DARK = "elem_surface_bg_val_dark"
+
+    private const val KEY_ELEM_PANEL_CONTAINER_HUE_DARK = "elem_panel_container_hue_dark"
+    private const val KEY_ELEM_PANEL_CONTAINER_SAT_DARK = "elem_panel_container_sat_dark"
+    private const val KEY_ELEM_PANEL_CONTAINER_VAL_DARK = "elem_panel_container_val_dark"
+
+    private const val KEY_ELEM_HEADER_GRADIENT_HUE_DARK = "elem_header_gradient_hue_dark"
+    private const val KEY_ELEM_HEADER_GRADIENT_SAT_DARK = "elem_header_gradient_sat_dark"
+    private const val KEY_ELEM_HEADER_GRADIENT_VAL_DARK = "elem_header_gradient_val_dark"
+
+    private const val KEY_ELEM_QS_TILES_HUE_DARK = "elem_qs_tiles_hue_dark"
+    private const val KEY_ELEM_QS_TILES_SAT_DARK = "elem_qs_tiles_sat_dark"
+    private const val KEY_ELEM_QS_TILES_VAL_DARK = "elem_qs_tiles_val_dark"
+
+    private const val KEY_ELEM_INACTIVE_TILES_HUE_DARK = "elem_inactive_tiles_hue_dark"
+    private const val KEY_ELEM_INACTIVE_TILES_SAT_DARK = "elem_inactive_tiles_sat_dark"
+    private const val KEY_ELEM_INACTIVE_TILES_VAL_DARK = "elem_inactive_tiles_val_dark"
+
+    private const val KEY_ELEM_SLIDERS_HUE_DARK = "elem_sliders_hue_dark"
+    private const val KEY_ELEM_SLIDERS_SAT_DARK = "elem_sliders_sat_dark"
+    private const val KEY_ELEM_SLIDERS_VAL_DARK = "elem_sliders_val_dark"
+
+    private const val KEY_ELEM_MISC_ELEMENTS_HUE_DARK = "elem_misc_elements_hue_dark"
+    private const val KEY_ELEM_MISC_ELEMENTS_SAT_DARK = "elem_misc_elements_sat_dark"
+    private const val KEY_ELEM_MISC_ELEMENTS_VAL_DARK = "elem_misc_elements_val_dark"
+
+    private const val KEY_ELEM_CLEAR_ALL_HUE_DARK = "elem_clear_all_hue_dark"
+    private const val KEY_ELEM_CLEAR_ALL_SAT_DARK = "elem_clear_all_sat_dark"
+    private const val KEY_ELEM_CLEAR_ALL_VAL_DARK = "elem_clear_all_val_dark"
+
+    // Custom Color Keys
+    private const val KEY_ELEM_SURFACE_BG_USE_CUSTOM_LIGHT = "elem_surface_bg_use_custom_light"
+    private const val KEY_ELEM_SURFACE_BG_USE_CUSTOM_DARK = "elem_surface_bg_use_custom_dark"
+    private const val KEY_ELEM_SURFACE_BG_CUSTOM_COLOR_LIGHT = "elem_surface_bg_custom_color_light"
+    private const val KEY_ELEM_SURFACE_BG_CUSTOM_COLOR_DARK = "elem_surface_bg_custom_color_dark"
+
+    private const val KEY_ELEM_PANEL_CONTAINER_USE_CUSTOM_LIGHT = "elem_panel_container_use_custom_light"
+    private const val KEY_ELEM_PANEL_CONTAINER_USE_CUSTOM_DARK = "elem_panel_container_use_custom_dark"
+    private const val KEY_ELEM_PANEL_CONTAINER_CUSTOM_COLOR_LIGHT = "elem_panel_container_custom_color_light"
+    private const val KEY_ELEM_PANEL_CONTAINER_CUSTOM_COLOR_DARK = "elem_panel_container_custom_color_dark"
+
+    private const val KEY_ELEM_HEADER_GRADIENT_USE_CUSTOM_LIGHT = "elem_header_gradient_use_custom_light"
+    private const val KEY_ELEM_HEADER_GRADIENT_USE_CUSTOM_DARK = "elem_header_gradient_use_custom_dark"
+    private const val KEY_ELEM_HEADER_GRADIENT_CUSTOM_COLOR_LIGHT = "elem_header_gradient_custom_color_light"
+    private const val KEY_ELEM_HEADER_GRADIENT_CUSTOM_COLOR_DARK = "elem_header_gradient_custom_color_dark"
+
+    private const val KEY_ELEM_QS_TILES_USE_CUSTOM_LIGHT = "elem_qs_tiles_use_custom_light"
+    private const val KEY_ELEM_QS_TILES_USE_CUSTOM_DARK = "elem_qs_tiles_use_custom_dark"
+    private const val KEY_ELEM_QS_TILES_CUSTOM_COLOR_LIGHT = "elem_qs_tiles_custom_color_light"
+    private const val KEY_ELEM_QS_TILES_CUSTOM_COLOR_DARK = "elem_qs_tiles_custom_color_dark"
+
+    private const val KEY_ELEM_INACTIVE_TILES_USE_CUSTOM_LIGHT = "elem_inactive_tiles_use_custom_light"
+    private const val KEY_ELEM_INACTIVE_TILES_USE_CUSTOM_DARK = "elem_inactive_tiles_use_custom_dark"
+    private const val KEY_ELEM_INACTIVE_TILES_CUSTOM_COLOR_LIGHT = "elem_inactive_tiles_custom_color_light"
+    private const val KEY_ELEM_INACTIVE_TILES_CUSTOM_COLOR_DARK = "elem_inactive_tiles_custom_color_dark"
+
+    private const val KEY_ELEM_SLIDERS_USE_CUSTOM_LIGHT = "elem_sliders_use_custom_light"
+    private const val KEY_ELEM_SLIDERS_USE_CUSTOM_DARK = "elem_sliders_use_custom_dark"
+    private const val KEY_ELEM_SLIDERS_CUSTOM_COLOR_LIGHT = "elem_sliders_custom_color_light"
+    private const val KEY_ELEM_SLIDERS_CUSTOM_COLOR_DARK = "elem_sliders_custom_color_dark"
+
+    private const val KEY_ELEM_MISC_ELEMENTS_USE_CUSTOM_LIGHT = "elem_misc_elements_use_custom_light"
+    private const val KEY_ELEM_MISC_ELEMENTS_USE_CUSTOM_DARK = "elem_misc_elements_use_custom_dark"
+    private const val KEY_ELEM_MISC_ELEMENTS_CUSTOM_COLOR_LIGHT = "elem_misc_elements_custom_color_light"
+    private const val KEY_ELEM_MISC_ELEMENTS_CUSTOM_COLOR_DARK = "elem_misc_elements_custom_color_dark"
+
+    private const val KEY_ELEM_CLEAR_ALL_USE_CUSTOM_LIGHT = "elem_clear_all_use_custom_light"
+    private const val KEY_ELEM_CLEAR_ALL_USE_CUSTOM_DARK = "elem_clear_all_use_custom_dark"
+    private const val KEY_ELEM_CLEAR_ALL_CUSTOM_COLOR_LIGHT = "elem_clear_all_custom_color_light"
+    private const val KEY_ELEM_CLEAR_ALL_CUSTOM_COLOR_DARK = "elem_clear_all_custom_color_dark"
+
+    // Unified Per-Element Color Mode Keys (Light & Dark)
+    private const val KEY_ELEM_SURFACE_BG_MODE_LIGHT = "elem_surface_bg_mode_light"
+    private const val KEY_ELEM_SURFACE_BG_MODE_DARK = "elem_surface_bg_mode_dark"
+    private const val KEY_ELEM_PANEL_CONTAINER_MODE_LIGHT = "elem_panel_container_mode_light"
+    private const val KEY_ELEM_PANEL_CONTAINER_MODE_DARK = "elem_panel_container_mode_dark"
+    private const val KEY_ELEM_HEADER_GRADIENT_MODE_LIGHT = "elem_header_gradient_mode_light"
+    private const val KEY_ELEM_HEADER_GRADIENT_MODE_DARK = "elem_header_gradient_mode_dark"
+    private const val KEY_ELEM_QS_TILES_MODE_LIGHT = "elem_qs_tiles_mode_light"
+    private const val KEY_ELEM_QS_TILES_MODE_DARK = "elem_qs_tiles_mode_dark"
+    private const val KEY_ELEM_INACTIVE_TILES_MODE_LIGHT = "elem_inactive_tiles_mode_light"
+    private const val KEY_ELEM_INACTIVE_TILES_MODE_DARK = "elem_inactive_tiles_mode_dark"
+    private const val KEY_ELEM_SLIDERS_MODE_LIGHT = "elem_sliders_mode_light"
+    private const val KEY_ELEM_SLIDERS_MODE_DARK = "elem_sliders_mode_dark"
+    private const val KEY_ELEM_MISC_ELEMENTS_MODE_LIGHT = "elem_misc_elements_mode_light"
+    private const val KEY_ELEM_MISC_ELEMENTS_MODE_DARK = "elem_misc_elements_mode_dark"
+    private const val KEY_ELEM_CLEAR_ALL_MODE_LIGHT = "elem_clear_all_mode_light"
+    private const val KEY_ELEM_CLEAR_ALL_MODE_DARK = "elem_clear_all_mode_dark"
+
+    // Active / Inactive Complication Arc & Track Per-Element Color Keys (Light & Dark)
+    private const val KEY_ELEM_ACTIVE_COMP_ARC_MODE_LIGHT = "elem_active_comp_arc_mode_light"
+    private const val KEY_ELEM_ACTIVE_COMP_ARC_MODE_DARK = "elem_active_comp_arc_mode_dark"
+    private const val KEY_ELEM_ACTIVE_COMP_ARC_HUE_LIGHT = "elem_active_comp_arc_hue_light"
+    private const val KEY_ELEM_ACTIVE_COMP_ARC_SAT_LIGHT = "elem_active_comp_arc_sat_light"
+    private const val KEY_ELEM_ACTIVE_COMP_ARC_VAL_LIGHT = "elem_active_comp_arc_val_light"
+    private const val KEY_ELEM_ACTIVE_COMP_ARC_HUE_DARK = "elem_active_comp_arc_hue_dark"
+    private const val KEY_ELEM_ACTIVE_COMP_ARC_SAT_DARK = "elem_active_comp_arc_sat_dark"
+    private const val KEY_ELEM_ACTIVE_COMP_ARC_VAL_DARK = "elem_active_comp_arc_val_dark"
+    private const val KEY_ELEM_ACTIVE_COMP_ARC_USE_CUSTOM_LIGHT = "elem_active_comp_arc_use_custom_light"
+    private const val KEY_ELEM_ACTIVE_COMP_ARC_USE_CUSTOM_DARK = "elem_active_comp_arc_use_custom_dark"
+    private const val KEY_ELEM_ACTIVE_COMP_ARC_CUSTOM_COLOR_LIGHT = "elem_active_comp_arc_custom_color_light"
+    private const val KEY_ELEM_ACTIVE_COMP_ARC_CUSTOM_COLOR_DARK = "elem_active_comp_arc_custom_color_dark"
+
+    private const val KEY_ELEM_INACTIVE_COMP_ARC_MODE_LIGHT = "elem_inactive_comp_arc_mode_light"
+    private const val KEY_ELEM_INACTIVE_COMP_ARC_MODE_DARK = "elem_inactive_comp_arc_mode_dark"
+    private const val KEY_ELEM_INACTIVE_COMP_ARC_HUE_LIGHT = "elem_inactive_comp_arc_hue_light"
+    private const val KEY_ELEM_INACTIVE_COMP_ARC_SAT_LIGHT = "elem_inactive_comp_arc_sat_light"
+    private const val KEY_ELEM_INACTIVE_COMP_ARC_VAL_LIGHT = "elem_inactive_comp_arc_val_light"
+    private const val KEY_ELEM_INACTIVE_COMP_ARC_HUE_DARK = "elem_inactive_comp_arc_hue_dark"
+    private const val KEY_ELEM_INACTIVE_COMP_ARC_SAT_DARK = "elem_inactive_comp_arc_sat_dark"
+    private const val KEY_ELEM_INACTIVE_COMP_ARC_VAL_DARK = "elem_inactive_comp_arc_val_dark"
+    private const val KEY_ELEM_INACTIVE_COMP_ARC_USE_CUSTOM_LIGHT = "elem_inactive_comp_arc_use_custom_light"
+    private const val KEY_ELEM_INACTIVE_COMP_ARC_USE_CUSTOM_DARK = "elem_inactive_comp_arc_use_custom_dark"
+    private const val KEY_ELEM_INACTIVE_COMP_ARC_CUSTOM_COLOR_LIGHT = "elem_inactive_comp_arc_custom_color_light"
+    private const val KEY_ELEM_INACTIVE_COMP_ARC_CUSTOM_COLOR_DARK = "elem_inactive_comp_arc_custom_color_dark"
+
+    private const val KEY_ELEM_COMP_ARC_TRACK_MODE_LIGHT = "elem_comp_arc_track_mode_light"
+    private const val KEY_ELEM_COMP_ARC_TRACK_MODE_DARK = "elem_comp_arc_track_mode_dark"
+    private const val KEY_ELEM_COMP_ARC_TRACK_HUE_LIGHT = "elem_comp_arc_track_hue_light"
+    private const val KEY_ELEM_COMP_ARC_TRACK_SAT_LIGHT = "elem_comp_arc_track_sat_light"
+    private const val KEY_ELEM_COMP_ARC_TRACK_VAL_LIGHT = "elem_comp_arc_track_val_light"
+    private const val KEY_ELEM_COMP_ARC_TRACK_HUE_DARK = "elem_comp_arc_track_hue_dark"
+    private const val KEY_ELEM_COMP_ARC_TRACK_SAT_DARK = "elem_comp_arc_track_sat_dark"
+    private const val KEY_ELEM_COMP_ARC_TRACK_VAL_DARK = "elem_comp_arc_track_val_dark"
+    private const val KEY_ELEM_COMP_ARC_TRACK_USE_CUSTOM_LIGHT = "elem_comp_arc_track_use_custom_light"
+    private const val KEY_ELEM_COMP_ARC_TRACK_USE_CUSTOM_DARK = "elem_comp_arc_track_use_custom_dark"
+    private const val KEY_ELEM_COMP_ARC_TRACK_CUSTOM_COLOR_LIGHT = "elem_comp_arc_track_custom_color_light"
+    private const val KEY_ELEM_COMP_ARC_TRACK_CUSTOM_COLOR_DARK = "elem_comp_arc_track_custom_color_dark"
+    private const val KEY_QS_BACKGROUND_COLOR = "qs_background_color"
+    private const val KEY_QS_PANEL_BACKGROUND_COLOR = "qs_panel_background_color"
+    private const val KEY_QS_BACKGROUND_CORNER = "qs_background_corner"
+    private const val KEY_SHOW_QS_TILE_GRADIENT = "show_qs_tile_gradient"
+    private const val KEY_QS_TILE_LABEL_FONT_SIZE = "qs_tile_label_font_size"
+    private const val KEY_QS_TILE_SUBTITLE_FONT_SIZE = "qs_tile_subtitle_font_size"
+    private const val KEY_HIDE_DATE_IN_EXPANDED = "hide_date_in_expanded"
+    private const val KEY_DISABLE_LABELS_IN_EXPANDED = "disable_labels_in_expanded"
+    private const val KEY_PINNED_FEATURES = "pinned_features"
+    private const val KEY_HIDDEN_FEATURES = "hidden_features"
+    private const val KEY_WAVY_THICKNESS = "wavy_thickness"
+    private const val KEY_WAVY_WOBBLINESS = "wavy_wobbliness"
+    private const val KEY_WAVY_WAVELENGTH = "wavy_wavelength"
+    private const val KEY_WAVY_THUMB_RADIUS = "wavy_thumb_radius"
+    private const val KEY_WAVY_SPEED = "wavy_speed"
+    private const val KEY_SLIDER_INACTIVE_TRACK_THICKNESS = "slider_inactive_track_thickness"
+    private const val KEY_SLIDER_CORNER_RADIUS = "slider_corner_radius"
+    private const val KEY_SLIDER_SYNC_ALL = "slider_sync_all"
+    private const val KEY_BRIGHTNESS_SLIDER_STYLE = "brightness_slider_style"
+    private const val KEY_VOLUME_SLIDER_STYLE = "volume_slider_style"
+    private const val KEY_MEDIA_SLIDER_STYLE = "media_slider_style"
+    private const val KEY_A12_INACTIVE_THICKNESS = "a12_inactive_thickness"
+    private const val KEY_A12_CORNER_RADIUS = "a12_corner_radius"
+    private const val KEY_WAVY_INACTIVE_THICKNESS = "wavy_inactive_thickness"
+    private const val KEY_WAVY_CORNER_RADIUS = "wavy_corner_radius"
+    private const val KEY_STRAIGHT_THICKNESS = "straight_thickness"
+    private const val KEY_STRAIGHT_INACTIVE_THICKNESS = "straight_inactive_thickness"
+    private const val KEY_STRAIGHT_CORNER_RADIUS = "straight_corner_radius"
+    private const val KEY_STRAIGHT_THUMB_RADIUS = "straight_thumb_radius"
+    private const val KEY_M3_TRACK_HEIGHT = "m3_track_height"
+    private const val KEY_M3_INACTIVE_TRACK_HEIGHT = "m3_inactive_track_height"
+    private const val KEY_M3_OUTER_CORNER_RADIUS = "m3_outer_corner_radius"
+    private const val KEY_M3_INNER_CORNER_RADIUS = "m3_inner_corner_radius"
+    private const val KEY_M3_THUMB_WIDTH = "m3_thumb_width"
+    private const val KEY_M3_THUMB_HEIGHT = "m3_thumb_height"
+    private const val KEY_M3_THUMB_GAP = "m3_thumb_gap"
+    private const val KEY_M3_SHOW_STOP_INDICATOR = "m3_show_stop_indicator"
+    private const val KEY_PANEL_GLOBAL_CORNER_ENABLED = "panel_global_corner_enabled"
+    private const val KEY_PANEL_OUTER_CORNER = "panel_outer_corner"
+    private const val KEY_PANEL_INNER_CORNER = "panel_inner_corner"
+    private const val KEY_ENABLE_LEGACY_TILE_SHAPES = "enable_legacy_tile_shapes"
+
+    private val _panelGlobalCornerEnabled = MutableStateFlow(false)
+    val panelGlobalCornerEnabled: StateFlow<Boolean> = _panelGlobalCornerEnabled.asStateFlow()
+
+    private val _enableLegacyTileShapes = MutableStateFlow(false)
+    val enableLegacyTileShapes: StateFlow<Boolean> = _enableLegacyTileShapes.asStateFlow()
+
+    private val _panelOuterCorner = MutableStateFlow(20.0f)
+    val panelOuterCorner: StateFlow<Float> = _panelOuterCorner.asStateFlow()
+
+    private val _panelInnerCorner = MutableStateFlow(5.0f)
+    val panelInnerCorner: StateFlow<Float> = _panelInnerCorner.asStateFlow()
+
+    private val _qsBackgroundCorner = MutableStateFlow(20.0f)
+    val qsBackgroundCorner: StateFlow<Float> = _qsBackgroundCorner.asStateFlow()
+
+    private val _qsBackgroundColor = MutableStateFlow<Int?>(null)
+    val qsBackgroundColor: StateFlow<Int?> = _qsBackgroundColor.asStateFlow()
+
+    private val _qsPanelBackgroundColor = MutableStateFlow<Int?>(null)
+    val qsPanelBackgroundColor: StateFlow<Int?> = _qsPanelBackgroundColor.asStateFlow()
+
+    private val _surfaceBgColorTertiary = MutableStateFlow(false)
+    val surfaceBgColorTertiary: StateFlow<Boolean> = _surfaceBgColorTertiary.asStateFlow()
+
+    private val _panelContainerColorTertiary = MutableStateFlow(false)
+    val panelContainerColorTertiary: StateFlow<Boolean> = _panelContainerColorTertiary.asStateFlow()
+
+    private val _notifContainerColorTertiary = MutableStateFlow(false)
+    val notifContainerColorTertiary: StateFlow<Boolean> = _notifContainerColorTertiary.asStateFlow()
+
+    private val _headerGradientColorTertiary = MutableStateFlow(false)
+    val headerGradientColorTertiary: StateFlow<Boolean> = _headerGradientColorTertiary.asStateFlow()
+
+    private val _qsTilesColorTertiary = MutableStateFlow(false)
+    val qsTilesColorTertiary: StateFlow<Boolean> = _qsTilesColorTertiary.asStateFlow()
+
+    private val _inactiveTilesColorTertiary = MutableStateFlow(false)
+    val inactiveTilesColorTertiary: StateFlow<Boolean> = _inactiveTilesColorTertiary.asStateFlow()
+
+    private val _inactiveTilesColorPrimary = MutableStateFlow(false)
+    val inactiveTilesColorPrimary: StateFlow<Boolean> = _inactiveTilesColorPrimary.asStateFlow()
+
+    private val _slidersColorTertiary = MutableStateFlow(false)
+    val slidersColorTertiary: StateFlow<Boolean> = _slidersColorTertiary.asStateFlow()
+
+    private val _miscElementsColorTertiary = MutableStateFlow(false)
+    val miscElementsColorTertiary: StateFlow<Boolean> = _miscElementsColorTertiary.asStateFlow()
+
+    private val _clearAllColorTertiary = MutableStateFlow(false)
+    val clearAllColorTertiary: StateFlow<Boolean> = _clearAllColorTertiary.asStateFlow()
+
+    // Surface Bg HSB
+    private val _surfaceBgHue = MutableStateFlow(0f)
+    val surfaceBgHue: StateFlow<Float> = _surfaceBgHue.asStateFlow()
+    private val _surfaceBgSat = MutableStateFlow(1f)
+    val surfaceBgSat: StateFlow<Float> = _surfaceBgSat.asStateFlow()
+    private val _surfaceBgVal = MutableStateFlow(1f)
+    val surfaceBgVal: StateFlow<Float> = _surfaceBgVal.asStateFlow()
+
+    // Panel Container HSB
+    private val _panelContainerHue = MutableStateFlow(0f)
+    val panelContainerHue: StateFlow<Float> = _panelContainerHue.asStateFlow()
+    private val _panelContainerSat = MutableStateFlow(1f)
+    val panelContainerSat: StateFlow<Float> = _panelContainerSat.asStateFlow()
+    private val _panelContainerVal = MutableStateFlow(1f)
+    val panelContainerVal: StateFlow<Float> = _panelContainerVal.asStateFlow()
+
+    // Header Gradient HSB
+    private val _headerGradientHue = MutableStateFlow(0f)
+    val headerGradientHue: StateFlow<Float> = _headerGradientHue.asStateFlow()
+    private val _headerGradientSat = MutableStateFlow(1f)
+    val headerGradientSat: StateFlow<Float> = _headerGradientSat.asStateFlow()
+    private val _headerGradientVal = MutableStateFlow(1f)
+    val headerGradientVal: StateFlow<Float> = _headerGradientVal.asStateFlow()
+
+    // QS Tiles HSB
+    private val _qsTilesHue = MutableStateFlow(0f)
+    val qsTilesHue: StateFlow<Float> = _qsTilesHue.asStateFlow()
+    private val _qsTilesSat = MutableStateFlow(1f)
+    val qsTilesSat: StateFlow<Float> = _qsTilesSat.asStateFlow()
+    private val _qsTilesVal = MutableStateFlow(1f)
+    val qsTilesVal: StateFlow<Float> = _qsTilesVal.asStateFlow()
+
+    // Inactive Tiles HSB
+    private val _inactiveTilesHue = MutableStateFlow(0f)
+    val inactiveTilesHue: StateFlow<Float> = _inactiveTilesHue.asStateFlow()
+    private val _inactiveTilesSat = MutableStateFlow(1f)
+    val inactiveTilesSat: StateFlow<Float> = _inactiveTilesSat.asStateFlow()
+    private val _inactiveTilesVal = MutableStateFlow(1f)
+    val inactiveTilesVal: StateFlow<Float> = _inactiveTilesVal.asStateFlow()
+
+    // Sliders HSB
+    private val _slidersHue = MutableStateFlow(0f)
+    val slidersHue: StateFlow<Float> = _slidersHue.asStateFlow()
+    private val _slidersSat = MutableStateFlow(1f)
+    val slidersSat: StateFlow<Float> = _slidersSat.asStateFlow()
+    private val _slidersVal = MutableStateFlow(1f)
+    val slidersVal: StateFlow<Float> = _slidersVal.asStateFlow()
+
+    // Misc Elements HSB
+    private val _miscElementsHue = MutableStateFlow(0f)
+    val miscElementsHue: StateFlow<Float> = _miscElementsHue.asStateFlow()
+    private val _miscElementsSat = MutableStateFlow(1f)
+    val miscElementsSat: StateFlow<Float> = _miscElementsSat.asStateFlow()
+    private val _miscElementsVal = MutableStateFlow(1f)
+    val miscElementsVal: StateFlow<Float> = _miscElementsVal.asStateFlow()
+
+    // Clear All HSB
+    private val _clearAllHue = MutableStateFlow(0f)
+    val clearAllHue: StateFlow<Float> = _clearAllHue.asStateFlow()
+    private val _clearAllSat = MutableStateFlow(1f)
+    val clearAllSat: StateFlow<Float> = _clearAllSat.asStateFlow()
+    private val _clearAllVal = MutableStateFlow(1f)
+    val clearAllVal: StateFlow<Float> = _clearAllVal.asStateFlow()
+
+    private val _disableMonetNotifText = MutableStateFlow(false)
+    val disableMonetNotifText: StateFlow<Boolean> = _disableMonetNotifText.asStateFlow()
+
+    // Per-mode state flows: Light Mode
+    private val _surfaceBgColorTertiaryLight = MutableStateFlow(false)
+    val surfaceBgColorTertiaryLight: StateFlow<Boolean> = _surfaceBgColorTertiaryLight.asStateFlow()
+    private val _panelContainerColorTertiaryLight = MutableStateFlow(false)
+    val panelContainerColorTertiaryLight: StateFlow<Boolean> = _panelContainerColorTertiaryLight.asStateFlow()
+    private val _headerGradientColorTertiaryLight = MutableStateFlow(false)
+    val headerGradientColorTertiaryLight: StateFlow<Boolean> = _headerGradientColorTertiaryLight.asStateFlow()
+    private val _qsTilesColorTertiaryLight = MutableStateFlow(false)
+    val qsTilesColorTertiaryLight: StateFlow<Boolean> = _qsTilesColorTertiaryLight.asStateFlow()
+    private val _inactiveTilesColorTertiaryLight = MutableStateFlow(false)
+    val inactiveTilesColorTertiaryLight: StateFlow<Boolean> = _inactiveTilesColorTertiaryLight.asStateFlow()
+    private val _inactiveTilesColorPrimaryLight = MutableStateFlow(false)
+    val inactiveTilesColorPrimaryLight: StateFlow<Boolean> = _inactiveTilesColorPrimaryLight.asStateFlow()
+    private val _slidersColorTertiaryLight = MutableStateFlow(false)
+    val slidersColorTertiaryLight: StateFlow<Boolean> = _slidersColorTertiaryLight.asStateFlow()
+    private val _miscElementsColorTertiaryLight = MutableStateFlow(false)
+    val miscElementsColorTertiaryLight: StateFlow<Boolean> = _miscElementsColorTertiaryLight.asStateFlow()
+    private val _clearAllColorTertiaryLight = MutableStateFlow(false)
+    val clearAllColorTertiaryLight: StateFlow<Boolean> = _clearAllColorTertiaryLight.asStateFlow()
+
+    private val _surfaceBgHueLight = MutableStateFlow(0f)
+    val surfaceBgHueLight: StateFlow<Float> = _surfaceBgHueLight.asStateFlow()
+    private val _surfaceBgSatLight = MutableStateFlow(1f)
+    val surfaceBgSatLight: StateFlow<Float> = _surfaceBgSatLight.asStateFlow()
+    private val _surfaceBgValLight = MutableStateFlow(1f)
+    val surfaceBgValLight: StateFlow<Float> = _surfaceBgValLight.asStateFlow()
+
+    private val _panelContainerHueLight = MutableStateFlow(0f)
+    val panelContainerHueLight: StateFlow<Float> = _panelContainerHueLight.asStateFlow()
+    private val _panelContainerSatLight = MutableStateFlow(1f)
+    val panelContainerSatLight: StateFlow<Float> = _panelContainerSatLight.asStateFlow()
+    private val _panelContainerValLight = MutableStateFlow(1f)
+    val panelContainerValLight: StateFlow<Float> = _panelContainerValLight.asStateFlow()
+
+    private val _headerGradientHueLight = MutableStateFlow(0f)
+    val headerGradientHueLight: StateFlow<Float> = _headerGradientHueLight.asStateFlow()
+    private val _headerGradientSatLight = MutableStateFlow(1f)
+    val headerGradientSatLight: StateFlow<Float> = _headerGradientSatLight.asStateFlow()
+    private val _headerGradientValLight = MutableStateFlow(1f)
+    val headerGradientValLight: StateFlow<Float> = _headerGradientValLight.asStateFlow()
+
+    private val _qsTilesHueLight = MutableStateFlow(0f)
+    val qsTilesHueLight: StateFlow<Float> = _qsTilesHueLight.asStateFlow()
+    private val _qsTilesSatLight = MutableStateFlow(1f)
+    val qsTilesSatLight: StateFlow<Float> = _qsTilesSatLight.asStateFlow()
+    private val _qsTilesValLight = MutableStateFlow(1f)
+    val qsTilesValLight: StateFlow<Float> = _qsTilesValLight.asStateFlow()
+
+    private val _inactiveTilesHueLight = MutableStateFlow(0f)
+    val inactiveTilesHueLight: StateFlow<Float> = _inactiveTilesHueLight.asStateFlow()
+    private val _inactiveTilesSatLight = MutableStateFlow(1f)
+    val inactiveTilesSatLight: StateFlow<Float> = _inactiveTilesSatLight.asStateFlow()
+    private val _inactiveTilesValLight = MutableStateFlow(1f)
+    val inactiveTilesValLight: StateFlow<Float> = _inactiveTilesValLight.asStateFlow()
+
+    private val _slidersHueLight = MutableStateFlow(0f)
+    val slidersHueLight: StateFlow<Float> = _slidersHueLight.asStateFlow()
+    private val _slidersSatLight = MutableStateFlow(1f)
+    val slidersSatLight: StateFlow<Float> = _slidersSatLight.asStateFlow()
+    private val _slidersValLight = MutableStateFlow(1f)
+    val slidersValLight: StateFlow<Float> = _slidersValLight.asStateFlow()
+
+    private val _miscElementsHueLight = MutableStateFlow(0f)
+    val miscElementsHueLight: StateFlow<Float> = _miscElementsHueLight.asStateFlow()
+    private val _miscElementsSatLight = MutableStateFlow(1f)
+    val miscElementsSatLight: StateFlow<Float> = _miscElementsSatLight.asStateFlow()
+    private val _miscElementsValLight = MutableStateFlow(1f)
+    val miscElementsValLight: StateFlow<Float> = _miscElementsValLight.asStateFlow()
+
+    private val _clearAllHueLight = MutableStateFlow(0f)
+    val clearAllHueLight: StateFlow<Float> = _clearAllHueLight.asStateFlow()
+    private val _clearAllSatLight = MutableStateFlow(1f)
+    val clearAllSatLight: StateFlow<Float> = _clearAllSatLight.asStateFlow()
+    private val _clearAllValLight = MutableStateFlow(1f)
+    val clearAllValLight: StateFlow<Float> = _clearAllValLight.asStateFlow()
+
+    // Per-mode state flows: Dark Mode
+    private val _surfaceBgColorTertiaryDark = MutableStateFlow(false)
+    val surfaceBgColorTertiaryDark: StateFlow<Boolean> = _surfaceBgColorTertiaryDark.asStateFlow()
+    private val _panelContainerColorTertiaryDark = MutableStateFlow(false)
+    val panelContainerColorTertiaryDark: StateFlow<Boolean> = _panelContainerColorTertiaryDark.asStateFlow()
+    private val _headerGradientColorTertiaryDark = MutableStateFlow(false)
+    val headerGradientColorTertiaryDark: StateFlow<Boolean> = _headerGradientColorTertiaryDark.asStateFlow()
+    private val _qsTilesColorTertiaryDark = MutableStateFlow(false)
+    val qsTilesColorTertiaryDark: StateFlow<Boolean> = _qsTilesColorTertiaryDark.asStateFlow()
+    private val _inactiveTilesColorTertiaryDark = MutableStateFlow(false)
+    val inactiveTilesColorTertiaryDark: StateFlow<Boolean> = _inactiveTilesColorTertiaryDark.asStateFlow()
+    private val _inactiveTilesColorPrimaryDark = MutableStateFlow(false)
+    val inactiveTilesColorPrimaryDark: StateFlow<Boolean> = _inactiveTilesColorPrimaryDark.asStateFlow()
+    private val _slidersColorTertiaryDark = MutableStateFlow(false)
+    val slidersColorTertiaryDark: StateFlow<Boolean> = _slidersColorTertiaryDark.asStateFlow()
+    private val _miscElementsColorTertiaryDark = MutableStateFlow(false)
+    val miscElementsColorTertiaryDark: StateFlow<Boolean> = _miscElementsColorTertiaryDark.asStateFlow()
+    private val _clearAllColorTertiaryDark = MutableStateFlow(false)
+    val clearAllColorTertiaryDark: StateFlow<Boolean> = _clearAllColorTertiaryDark.asStateFlow()
+
+    private val _surfaceBgHueDark = MutableStateFlow(0f)
+    val surfaceBgHueDark: StateFlow<Float> = _surfaceBgHueDark.asStateFlow()
+    private val _surfaceBgSatDark = MutableStateFlow(1f)
+    val surfaceBgSatDark: StateFlow<Float> = _surfaceBgSatDark.asStateFlow()
+    private val _surfaceBgValDark = MutableStateFlow(1f)
+    val surfaceBgValDark: StateFlow<Float> = _surfaceBgValDark.asStateFlow()
+
+    private val _panelContainerHueDark = MutableStateFlow(0f)
+    val panelContainerHueDark: StateFlow<Float> = _panelContainerHueDark.asStateFlow()
+    private val _panelContainerSatDark = MutableStateFlow(1f)
+    val panelContainerSatDark: StateFlow<Float> = _panelContainerSatDark.asStateFlow()
+    private val _panelContainerValDark = MutableStateFlow(1f)
+    val panelContainerValDark: StateFlow<Float> = _panelContainerValDark.asStateFlow()
+
+    private val _headerGradientHueDark = MutableStateFlow(0f)
+    val headerGradientHueDark: StateFlow<Float> = _headerGradientHueDark.asStateFlow()
+    private val _headerGradientSatDark = MutableStateFlow(1f)
+    val headerGradientSatDark: StateFlow<Float> = _headerGradientSatDark.asStateFlow()
+    private val _headerGradientValDark = MutableStateFlow(1f)
+    val headerGradientValDark: StateFlow<Float> = _headerGradientValDark.asStateFlow()
+
+    private val _qsTilesHueDark = MutableStateFlow(0f)
+    val qsTilesHueDark: StateFlow<Float> = _qsTilesHueDark.asStateFlow()
+    private val _qsTilesSatDark = MutableStateFlow(1f)
+    val qsTilesSatDark: StateFlow<Float> = _qsTilesSatDark.asStateFlow()
+    private val _qsTilesValDark = MutableStateFlow(1f)
+    val qsTilesValDark: StateFlow<Float> = _qsTilesValDark.asStateFlow()
+
+    private val _inactiveTilesHueDark = MutableStateFlow(0f)
+    val inactiveTilesHueDark: StateFlow<Float> = _inactiveTilesHueDark.asStateFlow()
+    private val _inactiveTilesSatDark = MutableStateFlow(1f)
+    val inactiveTilesSatDark: StateFlow<Float> = _inactiveTilesSatDark.asStateFlow()
+    private val _inactiveTilesValDark = MutableStateFlow(1f)
+    val inactiveTilesValDark: StateFlow<Float> = _inactiveTilesValDark.asStateFlow()
+
+    private val _slidersHueDark = MutableStateFlow(0f)
+    val slidersHueDark: StateFlow<Float> = _slidersHueDark.asStateFlow()
+    private val _slidersSatDark = MutableStateFlow(1f)
+    val slidersSatDark: StateFlow<Float> = _slidersSatDark.asStateFlow()
+    private val _slidersValDark = MutableStateFlow(1f)
+    val slidersValDark: StateFlow<Float> = _slidersValDark.asStateFlow()
+
+    private val _miscElementsHueDark = MutableStateFlow(0f)
+    val miscElementsHueDark: StateFlow<Float> = _miscElementsHueDark.asStateFlow()
+    private val _miscElementsSatDark = MutableStateFlow(1f)
+    val miscElementsSatDark: StateFlow<Float> = _miscElementsSatDark.asStateFlow()
+    private val _miscElementsValDark = MutableStateFlow(1f)
+    val miscElementsValDark: StateFlow<Float> = _miscElementsValDark.asStateFlow()
+
+    private val _clearAllHueDark = MutableStateFlow(0f)
+    val clearAllHueDark: StateFlow<Float> = _clearAllHueDark.asStateFlow()
+    private val _clearAllSatDark = MutableStateFlow(1f)
+    val clearAllSatDark: StateFlow<Float> = _clearAllSatDark.asStateFlow()
+    private val _clearAllValDark = MutableStateFlow(1f)
+    val clearAllValDark: StateFlow<Float> = _clearAllValDark.asStateFlow()
+
+    // Light Mode Custom Color StateFlows
+    private val _surfaceBgUseCustomLight = MutableStateFlow(false)
+    val surfaceBgUseCustomLight: StateFlow<Boolean> = _surfaceBgUseCustomLight.asStateFlow()
+    private val _surfaceBgCustomColorLight = MutableStateFlow(0xFFECECEC.toInt())
+    val surfaceBgCustomColorLight: StateFlow<Int> = _surfaceBgCustomColorLight.asStateFlow()
+
+    private val _panelContainerUseCustomLight = MutableStateFlow(false)
+    val panelContainerUseCustomLight: StateFlow<Boolean> = _panelContainerUseCustomLight.asStateFlow()
+    private val _panelContainerCustomColorLight = MutableStateFlow(0xFF673AB7.toInt())
+    val panelContainerCustomColorLight: StateFlow<Int> = _panelContainerCustomColorLight.asStateFlow()
+
+    private val _headerGradientUseCustomLight = MutableStateFlow(false)
+    val headerGradientUseCustomLight: StateFlow<Boolean> = _headerGradientUseCustomLight.asStateFlow()
+    private val _headerGradientCustomColorLight = MutableStateFlow(0xFF673AB7.toInt())
+    val headerGradientCustomColorLight: StateFlow<Int> = _headerGradientCustomColorLight.asStateFlow()
+
+    private val _qsTilesUseCustomLight = MutableStateFlow(false)
+    val qsTilesUseCustomLight: StateFlow<Boolean> = _qsTilesUseCustomLight.asStateFlow()
+    private val _qsTilesCustomColorLight = MutableStateFlow(0xFF673AB7.toInt())
+    val qsTilesCustomColorLight: StateFlow<Int> = _qsTilesCustomColorLight.asStateFlow()
+
+    private val _inactiveTilesUseCustomLight = MutableStateFlow(false)
+    val inactiveTilesUseCustomLight: StateFlow<Boolean> = _inactiveTilesUseCustomLight.asStateFlow()
+    private val _inactiveTilesCustomColorLight = MutableStateFlow(0xFFE0E0E0.toInt())
+    val inactiveTilesCustomColorLight: StateFlow<Int> = _inactiveTilesCustomColorLight.asStateFlow()
+
+    private val _slidersUseCustomLight = MutableStateFlow(false)
+    val slidersUseCustomLight: StateFlow<Boolean> = _slidersUseCustomLight.asStateFlow()
+    private val _slidersCustomColorLight = MutableStateFlow(0xFF673AB7.toInt())
+    val slidersCustomColorLight: StateFlow<Int> = _slidersCustomColorLight.asStateFlow()
+
+    private val _miscElementsUseCustomLight = MutableStateFlow(false)
+    val miscElementsUseCustomLight: StateFlow<Boolean> = _miscElementsUseCustomLight.asStateFlow()
+    private val _miscElementsCustomColorLight = MutableStateFlow(0xFF673AB7.toInt())
+    val miscElementsCustomColorLight: StateFlow<Int> = _miscElementsCustomColorLight.asStateFlow()
+
+    private val _clearAllUseCustomLight = MutableStateFlow(false)
+    val clearAllUseCustomLight: StateFlow<Boolean> = _clearAllUseCustomLight.asStateFlow()
+    private val _clearAllCustomColorLight = MutableStateFlow(0xFF673AB7.toInt())
+    val clearAllCustomColorLight: StateFlow<Int> = _clearAllCustomColorLight.asStateFlow()
+
+    // Dark Mode Custom Color StateFlows
+    private val _surfaceBgUseCustomDark = MutableStateFlow(false)
+    val surfaceBgUseCustomDark: StateFlow<Boolean> = _surfaceBgUseCustomDark.asStateFlow()
+    private val _surfaceBgCustomColorDark = MutableStateFlow(0xFF121212.toInt())
+    val surfaceBgCustomColorDark: StateFlow<Int> = _surfaceBgCustomColorDark.asStateFlow()
+
+    private val _panelContainerUseCustomDark = MutableStateFlow(false)
+    val panelContainerUseCustomDark: StateFlow<Boolean> = _panelContainerUseCustomDark.asStateFlow()
+    private val _panelContainerCustomColorDark = MutableStateFlow(0xFF673AB7.toInt())
+    val panelContainerCustomColorDark: StateFlow<Int> = _panelContainerCustomColorDark.asStateFlow()
+
+    private val _headerGradientUseCustomDark = MutableStateFlow(false)
+    val headerGradientUseCustomDark: StateFlow<Boolean> = _headerGradientUseCustomDark.asStateFlow()
+    private val _headerGradientCustomColorDark = MutableStateFlow(0xFF673AB7.toInt())
+    val headerGradientCustomColorDark: StateFlow<Int> = _headerGradientCustomColorDark.asStateFlow()
+
+    private val _qsTilesUseCustomDark = MutableStateFlow(false)
+    val qsTilesUseCustomDark: StateFlow<Boolean> = _qsTilesUseCustomDark.asStateFlow()
+    private val _qsTilesCustomColorDark = MutableStateFlow(0xFF673AB7.toInt())
+    val qsTilesCustomColorDark: StateFlow<Int> = _qsTilesCustomColorDark.asStateFlow()
+
+    private val _inactiveTilesUseCustomDark = MutableStateFlow(false)
+    val inactiveTilesUseCustomDark: StateFlow<Boolean> = _inactiveTilesUseCustomDark.asStateFlow()
+    private val _inactiveTilesCustomColorDark = MutableStateFlow(0xFF404040.toInt())
+    val inactiveTilesCustomColorDark: StateFlow<Int> = _inactiveTilesCustomColorDark.asStateFlow()
+
+    private val _slidersUseCustomDark = MutableStateFlow(false)
+    val slidersUseCustomDark: StateFlow<Boolean> = _slidersUseCustomDark.asStateFlow()
+    private val _slidersCustomColorDark = MutableStateFlow(0xFF673AB7.toInt())
+    val slidersCustomColorDark: StateFlow<Int> = _slidersCustomColorDark.asStateFlow()
+
+    private val _miscElementsUseCustomDark = MutableStateFlow(false)
+    val miscElementsUseCustomDark: StateFlow<Boolean> = _miscElementsUseCustomDark.asStateFlow()
+    private val _miscElementsCustomColorDark = MutableStateFlow(0xFF673AB7.toInt())
+    val miscElementsCustomColorDark: StateFlow<Int> = _miscElementsCustomColorDark.asStateFlow()
+
+    private val _clearAllUseCustomDark = MutableStateFlow(false)
+    val clearAllUseCustomDark: StateFlow<Boolean> = _clearAllUseCustomDark.asStateFlow()
+    private val _clearAllCustomColorDark = MutableStateFlow(0xFF673AB7.toInt())
+    val clearAllCustomColorDark: StateFlow<Int> = _clearAllCustomColorDark.asStateFlow()
+
+    // Unified Per-Element Color Mode StateFlows (Light & Dark)
+    private val _surfaceBgColorModeLight = MutableStateFlow(ComplicationArcMonetMode.DEFAULT)
+    val surfaceBgColorModeLight: StateFlow<ComplicationArcMonetMode> = _surfaceBgColorModeLight.asStateFlow()
+    private val _surfaceBgColorModeDark = MutableStateFlow(ComplicationArcMonetMode.DEFAULT)
+    val surfaceBgColorModeDark: StateFlow<ComplicationArcMonetMode> = _surfaceBgColorModeDark.asStateFlow()
+
+    private val _panelContainerColorModeLight = MutableStateFlow(ComplicationArcMonetMode.DEFAULT)
+    val panelContainerColorModeLight: StateFlow<ComplicationArcMonetMode> = _panelContainerColorModeLight.asStateFlow()
+    private val _panelContainerColorModeDark = MutableStateFlow(ComplicationArcMonetMode.DEFAULT)
+    val panelContainerColorModeDark: StateFlow<ComplicationArcMonetMode> = _panelContainerColorModeDark.asStateFlow()
+
+    private val _headerGradientColorModeLight = MutableStateFlow(ComplicationArcMonetMode.PRIMARY)
+    val headerGradientColorModeLight: StateFlow<ComplicationArcMonetMode> = _headerGradientColorModeLight.asStateFlow()
+    private val _headerGradientColorModeDark = MutableStateFlow(ComplicationArcMonetMode.PRIMARY)
+    val headerGradientColorModeDark: StateFlow<ComplicationArcMonetMode> = _headerGradientColorModeDark.asStateFlow()
+
+    private val _qsTilesColorModeLight = MutableStateFlow(ComplicationArcMonetMode.PRIMARY)
+    val qsTilesColorModeLight: StateFlow<ComplicationArcMonetMode> = _qsTilesColorModeLight.asStateFlow()
+    private val _qsTilesColorModeDark = MutableStateFlow(ComplicationArcMonetMode.PRIMARY)
+    val qsTilesColorModeDark: StateFlow<ComplicationArcMonetMode> = _qsTilesColorModeDark.asStateFlow()
+
+    private val _inactiveTilesColorModeLight = MutableStateFlow(ComplicationArcMonetMode.DEFAULT)
+    val inactiveTilesColorModeLight: StateFlow<ComplicationArcMonetMode> = _inactiveTilesColorModeLight.asStateFlow()
+    private val _inactiveTilesColorModeDark = MutableStateFlow(ComplicationArcMonetMode.DEFAULT)
+    val inactiveTilesColorModeDark: StateFlow<ComplicationArcMonetMode> = _inactiveTilesColorModeDark.asStateFlow()
+
+    private val _slidersColorModeLight = MutableStateFlow(ComplicationArcMonetMode.PRIMARY)
+    val slidersColorModeLight: StateFlow<ComplicationArcMonetMode> = _slidersColorModeLight.asStateFlow()
+    private val _slidersColorModeDark = MutableStateFlow(ComplicationArcMonetMode.PRIMARY)
+    val slidersColorModeDark: StateFlow<ComplicationArcMonetMode> = _slidersColorModeDark.asStateFlow()
+
+    private val _miscElementsColorModeLight = MutableStateFlow(ComplicationArcMonetMode.PRIMARY)
+    val miscElementsColorModeLight: StateFlow<ComplicationArcMonetMode> = _miscElementsColorModeLight.asStateFlow()
+    private val _miscElementsColorModeDark = MutableStateFlow(ComplicationArcMonetMode.PRIMARY)
+    val miscElementsColorModeDark: StateFlow<ComplicationArcMonetMode> = _miscElementsColorModeDark.asStateFlow()
+
+    private val _clearAllColorModeLight = MutableStateFlow(ComplicationArcMonetMode.PRIMARY)
+    val clearAllColorModeLight: StateFlow<ComplicationArcMonetMode> = _clearAllColorModeLight.asStateFlow()
+    private val _clearAllColorModeDark = MutableStateFlow(ComplicationArcMonetMode.PRIMARY)
+    val clearAllColorModeDark: StateFlow<ComplicationArcMonetMode> = _clearAllColorModeDark.asStateFlow()
+
+    // Active Complication Arcs StateFlows (Light & Dark)
+    private val _activeCompArcModeLight = MutableStateFlow(ComplicationArcMonetMode.DEFAULT)
+    val activeCompArcModeLight: StateFlow<ComplicationArcMonetMode> = _activeCompArcModeLight.asStateFlow()
+    private val _activeCompArcModeDark = MutableStateFlow(ComplicationArcMonetMode.DEFAULT)
+    val activeCompArcModeDark: StateFlow<ComplicationArcMonetMode> = _activeCompArcModeDark.asStateFlow()
+    private val _activeCompArcHueLight = MutableStateFlow(0f)
+    val activeCompArcHueLight: StateFlow<Float> = _activeCompArcHueLight.asStateFlow()
+    private val _activeCompArcSatLight = MutableStateFlow(1f)
+    val activeCompArcSatLight: StateFlow<Float> = _activeCompArcSatLight.asStateFlow()
+    private val _activeCompArcValLight = MutableStateFlow(1f)
+    val activeCompArcValLight: StateFlow<Float> = _activeCompArcValLight.asStateFlow()
+    private val _activeCompArcHueDark = MutableStateFlow(0f)
+    val activeCompArcHueDark: StateFlow<Float> = _activeCompArcHueDark.asStateFlow()
+    private val _activeCompArcSatDark = MutableStateFlow(1f)
+    val activeCompArcSatDark: StateFlow<Float> = _activeCompArcSatDark.asStateFlow()
+    private val _activeCompArcValDark = MutableStateFlow(1f)
+    val activeCompArcValDark: StateFlow<Float> = _activeCompArcValDark.asStateFlow()
+    private val _activeCompArcUseCustomLight = MutableStateFlow(false)
+    val activeCompArcUseCustomLight: StateFlow<Boolean> = _activeCompArcUseCustomLight.asStateFlow()
+    private val _activeCompArcUseCustomDark = MutableStateFlow(false)
+    val activeCompArcUseCustomDark: StateFlow<Boolean> = _activeCompArcUseCustomDark.asStateFlow()
+    private val _activeCompArcCustomColorLight = MutableStateFlow(0xFFFFFFFF.toInt())
+    val activeCompArcCustomColorLight: StateFlow<Int> = _activeCompArcCustomColorLight.asStateFlow()
+    private val _activeCompArcCustomColorDark = MutableStateFlow(0xFFFFFFFF.toInt())
+    val activeCompArcCustomColorDark: StateFlow<Int> = _activeCompArcCustomColorDark.asStateFlow()
+
+    // Inactive Complication Arcs StateFlows (Light & Dark)
+    private val _inactiveCompArcModeLight = MutableStateFlow(ComplicationArcMonetMode.DEFAULT)
+    val inactiveCompArcModeLight: StateFlow<ComplicationArcMonetMode> = _inactiveCompArcModeLight.asStateFlow()
+    private val _inactiveCompArcModeDark = MutableStateFlow(ComplicationArcMonetMode.DEFAULT)
+    val inactiveCompArcModeDark: StateFlow<ComplicationArcMonetMode> = _inactiveCompArcModeDark.asStateFlow()
+    private val _inactiveCompArcHueLight = MutableStateFlow(0f)
+    val inactiveCompArcHueLight: StateFlow<Float> = _inactiveCompArcHueLight.asStateFlow()
+    private val _inactiveCompArcSatLight = MutableStateFlow(1f)
+    val inactiveCompArcSatLight: StateFlow<Float> = _inactiveCompArcSatLight.asStateFlow()
+    private val _inactiveCompArcValLight = MutableStateFlow(1f)
+    val inactiveCompArcValLight: StateFlow<Float> = _inactiveCompArcValLight.asStateFlow()
+    private val _inactiveCompArcHueDark = MutableStateFlow(0f)
+    val inactiveCompArcHueDark: StateFlow<Float> = _inactiveCompArcHueDark.asStateFlow()
+    private val _inactiveCompArcSatDark = MutableStateFlow(1f)
+    val inactiveCompArcSatDark: StateFlow<Float> = _inactiveCompArcSatDark.asStateFlow()
+    private val _inactiveCompArcValDark = MutableStateFlow(1f)
+    val inactiveCompArcValDark: StateFlow<Float> = _inactiveCompArcValDark.asStateFlow()
+    private val _inactiveCompArcUseCustomLight = MutableStateFlow(false)
+    val inactiveCompArcUseCustomLight: StateFlow<Boolean> = _inactiveCompArcUseCustomLight.asStateFlow()
+    private val _inactiveCompArcUseCustomDark = MutableStateFlow(false)
+    val inactiveCompArcUseCustomDark: StateFlow<Boolean> = _inactiveCompArcUseCustomDark.asStateFlow()
+    private val _inactiveCompArcCustomColorLight = MutableStateFlow(0xFF673AB7.toInt())
+    val inactiveCompArcCustomColorLight: StateFlow<Int> = _inactiveCompArcCustomColorLight.asStateFlow()
+    private val _inactiveCompArcCustomColorDark = MutableStateFlow(0xFF4EE3D0.toInt())
+    val inactiveCompArcCustomColorDark: StateFlow<Int> = _inactiveCompArcCustomColorDark.asStateFlow()
+
+    // Complication Arc Tracks StateFlows (Light & Dark)
+    private val _compArcTrackModeLight = MutableStateFlow(ComplicationArcMonetMode.DEFAULT)
+    val compArcTrackModeLight: StateFlow<ComplicationArcMonetMode> = _compArcTrackModeLight.asStateFlow()
+    private val _compArcTrackModeDark = MutableStateFlow(ComplicationArcMonetMode.DEFAULT)
+    val compArcTrackModeDark: StateFlow<ComplicationArcMonetMode> = _compArcTrackModeDark.asStateFlow()
+    private val _compArcTrackHueLight = MutableStateFlow(0f)
+    val compArcTrackHueLight: StateFlow<Float> = _compArcTrackHueLight.asStateFlow()
+    private val _compArcTrackSatLight = MutableStateFlow(1f)
+    val compArcTrackSatLight: StateFlow<Float> = _compArcTrackSatLight.asStateFlow()
+    private val _compArcTrackValLight = MutableStateFlow(1f)
+    val compArcTrackValLight: StateFlow<Float> = _compArcTrackValLight.asStateFlow()
+    private val _compArcTrackHueDark = MutableStateFlow(0f)
+    val compArcTrackHueDark: StateFlow<Float> = _compArcTrackHueDark.asStateFlow()
+    private val _compArcTrackSatDark = MutableStateFlow(1f)
+    val compArcTrackSatDark: StateFlow<Float> = _compArcTrackSatDark.asStateFlow()
+    private val _compArcTrackValDark = MutableStateFlow(1f)
+    val compArcTrackValDark: StateFlow<Float> = _compArcTrackValDark.asStateFlow()
+    private val _compArcTrackUseCustomLight = MutableStateFlow(false)
+    val compArcTrackUseCustomLight: StateFlow<Boolean> = _compArcTrackUseCustomLight.asStateFlow()
+    private val _compArcTrackUseCustomDark = MutableStateFlow(false)
+    val compArcTrackUseCustomDark: StateFlow<Boolean> = _compArcTrackUseCustomDark.asStateFlow()
+    private val _compArcTrackCustomColorLight = MutableStateFlow(0xFFCBD5E1.toInt())
+    val compArcTrackCustomColorLight: StateFlow<Int> = _compArcTrackCustomColorLight.asStateFlow()
+    private val _compArcTrackCustomColorDark = MutableStateFlow(0xFF334155.toInt())
+    val compArcTrackCustomColorDark: StateFlow<Int> = _compArcTrackCustomColorDark.asStateFlow()
+
+    private val _showQsTileGradient = MutableStateFlow(false)
+    val showQsTileGradient: StateFlow<Boolean> = _showQsTileGradient.asStateFlow()
+
+    private val _showBrightnessGradient = MutableStateFlow(false)
+    val showBrightnessGradient: StateFlow<Boolean> = _showBrightnessGradient.asStateFlow()
+
+    private val _qsTileLabelFontSize = MutableStateFlow(12.0f)
+    val qsTileLabelFontSize: StateFlow<Float> = _qsTileLabelFontSize.asStateFlow()
+
+    private val _qsTileSubtitleFontSize = MutableStateFlow(9.0f)
+    val qsTileSubtitleFontSize: StateFlow<Float> = _qsTileSubtitleFontSize.asStateFlow()
+
+    private val _wavyThickness = MutableStateFlow(4.0f)
+    val wavyThickness: StateFlow<Float> = _wavyThickness.asStateFlow()
+
+    private val _wavyWobbliness = MutableStateFlow(3.5f)
+    val wavyWobbliness: StateFlow<Float> = _wavyWobbliness.asStateFlow()
+
+    private val _wavyWavelength = MutableStateFlow(26.0f)
+    val wavyWavelength: StateFlow<Float> = _wavyWavelength.asStateFlow()
+
+    private val _wavyThumbRadius = MutableStateFlow(6.0f)
+    val wavyThumbRadius: StateFlow<Float> = _wavyThumbRadius.asStateFlow()
+
+    private val _wavySpeed = MutableStateFlow(1300)
+    val wavySpeed: StateFlow<Int> = _wavySpeed.asStateFlow()
+
+    private val _sliderInactiveTrackThickness = MutableStateFlow<Float?>(null)
+    val sliderInactiveTrackThickness: StateFlow<Float?> = _sliderInactiveTrackThickness.asStateFlow()
+
+    private val _sliderCornerRadius = MutableStateFlow(19.0f)
+    val sliderCornerRadius: StateFlow<Float> = _sliderCornerRadius.asStateFlow()
+
+    private val _sliderSyncAll = MutableStateFlow(true)
+    val sliderSyncAll: StateFlow<Boolean> = _sliderSyncAll.asStateFlow()
+
+    private val _brightnessSliderStyle = MutableStateFlow(ProgressBarStyle.DEFAULT)
+    val brightnessSliderStyle: StateFlow<ProgressBarStyle> = _brightnessSliderStyle.asStateFlow()
+
+    private val _volumeSliderStyle = MutableStateFlow(ProgressBarStyle.DEFAULT)
+    val volumeSliderStyle: StateFlow<ProgressBarStyle> = _volumeSliderStyle.asStateFlow()
+
+    private val _mediaSliderStyle = MutableStateFlow(ProgressBarStyle.DEFAULT)
+    val mediaSliderStyle: StateFlow<ProgressBarStyle> = _mediaSliderStyle.asStateFlow()
+
+    private val _a12InactiveTrackThickness = MutableStateFlow(38.0f)
+    val a12InactiveTrackThickness: StateFlow<Float> = _a12InactiveTrackThickness.asStateFlow()
+
+    private val _a12CornerRadius = MutableStateFlow(19.0f)
+    val a12CornerRadius: StateFlow<Float> = _a12CornerRadius.asStateFlow()
+
+    private val _wavyInactiveTrackThickness = MutableStateFlow(4.0f)
+    val wavyInactiveTrackThickness: StateFlow<Float> = _wavyInactiveTrackThickness.asStateFlow()
+
+    private val _wavyCornerRadius = MutableStateFlow(4.0f)
+    val wavyCornerRadius: StateFlow<Float> = _wavyCornerRadius.asStateFlow()
+
+    private val _straightThickness = MutableStateFlow(4.0f)
+    val straightThickness: StateFlow<Float> = _straightThickness.asStateFlow()
+
+    private val _straightInactiveTrackThickness = MutableStateFlow(4.0f)
+    val straightInactiveTrackThickness: StateFlow<Float> = _straightInactiveTrackThickness.asStateFlow()
+
+    private val _straightCornerRadius = MutableStateFlow(4.0f)
+    val straightCornerRadius: StateFlow<Float> = _straightCornerRadius.asStateFlow()
+
+    private val _straightThumbRadius = MutableStateFlow(6.0f)
+    val straightThumbRadius: StateFlow<Float> = _straightThumbRadius.asStateFlow()
+
+    private val _m3TrackHeight = MutableStateFlow(16.0f)
+    val m3TrackHeight: StateFlow<Float> = _m3TrackHeight.asStateFlow()
+
+    private val _m3InactiveTrackHeight = MutableStateFlow(16.0f)
+    val m3InactiveTrackHeight: StateFlow<Float> = _m3InactiveTrackHeight.asStateFlow()
+
+    private val _m3OuterCornerRadius = MutableStateFlow(8.0f)
+    val m3OuterCornerRadius: StateFlow<Float> = _m3OuterCornerRadius.asStateFlow()
+
+    private val _m3InnerCornerRadius = MutableStateFlow(2.0f)
+    val m3InnerCornerRadius: StateFlow<Float> = _m3InnerCornerRadius.asStateFlow()
+
+    private val _m3ThumbWidth = MutableStateFlow(4.0f)
+    val m3ThumbWidth: StateFlow<Float> = _m3ThumbWidth.asStateFlow()
+
+    private val _m3ThumbHeight = MutableStateFlow(34.0f)
+    val m3ThumbHeight: StateFlow<Float> = _m3ThumbHeight.asStateFlow()
+
+    private val _m3ThumbGap = MutableStateFlow(4.0f)
+    val m3ThumbGap: StateFlow<Float> = _m3ThumbGap.asStateFlow()
+
+    private val _m3ShowStopIndicator = MutableStateFlow(true)
+    val m3ShowStopIndicator: StateFlow<Boolean> = _m3ShowStopIndicator.asStateFlow()
+
+    private val _usePrimeCoreAffinity = MutableStateFlow(false)
+    val usePrimeCoreAffinity: StateFlow<Boolean> = _usePrimeCoreAffinity.asStateFlow()
+
+    private val _disablePanelAnimations = MutableStateFlow(false)
+    val disablePanelAnimations: StateFlow<Boolean> = _disablePanelAnimations.asStateFlow()
+
+    private val _animationSpeedScale = MutableStateFlow(1.0f)
+    val animationSpeedScale: StateFlow<Float> = _animationSpeedScale.asStateFlow()
+
+    private val _enableCustomVolumePanel = MutableStateFlow(true)
+    val enableCustomVolumePanel: StateFlow<Boolean> = _enableCustomVolumePanel.asStateFlow()
+    private const val KEY_HIDDEN_TILE_IDS = "hidden_tile_ids"
+    private const val KEY_ENABLE_HEADS_UP_OVERLAY = "enable_heads_up_overlay"
+    private const val KEY_HEADS_UP_TIMEOUT_SECONDS = "heads_up_timeout_seconds"
+    private const val KEY_INITIAL_SETUP_COMPLETED = "initial_setup_completed"
+    private val _initialSetupCompleted = MutableStateFlow(false)
+    val initialSetupCompleted: StateFlow<Boolean> = _initialSetupCompleted.asStateFlow()
+
+    // Privilege Engine Mode Preference
+    private const val KEY_PRIVILEGE_MODE = "privilege_mode"
+    private val _privilegeMode = MutableStateFlow(com.example.model.PrivilegeMode.STANDARD)
+    val privilegeMode: StateFlow<com.example.model.PrivilegeMode> = _privilegeMode.asStateFlow()
+
+    // Heads-Up Overlay Preferences
+    private const val KEY_ENABLE_SYSTEM_HEADS_UP = "enable_system_heads_up"
+    private val _enableSystemHeadsUp = MutableStateFlow(true)
+    val enableSystemHeadsUp: StateFlow<Boolean> = _enableSystemHeadsUp.asStateFlow()
+
+    private val _enableHeadsUpOverlay = MutableStateFlow(true)
+    val enableHeadsUpOverlay: StateFlow<Boolean> = _enableHeadsUpOverlay.asStateFlow()
+
+    private val _headsUpTimeoutSeconds = MutableStateFlow(4)
+    val headsUpTimeoutSeconds: StateFlow<Int> = _headsUpTimeoutSeconds.asStateFlow()
+
+    // Heads-Up Design Preferences
+    private const val KEY_HEADS_UP_EDGE_TO_EDGE = "heads_up_edge_to_edge"
+    private val _headsUpEdgeToEdge = MutableStateFlow(false)
+    val headsUpEdgeToEdge: StateFlow<Boolean> = _headsUpEdgeToEdge.asStateFlow()
+
+    private const val KEY_HEADS_UP_CORNER_RADIUS = "heads_up_corner_radius"
+    private val _headsUpCornerRadius = MutableStateFlow(8)
+    val headsUpCornerRadius: StateFlow<Int> = _headsUpCornerRadius.asStateFlow()
+
+    private const val KEY_HEADS_UP_ELEVATION = "heads_up_elevation"
+    private val _headsUpElevation = MutableStateFlow(8)
+    val headsUpElevation: StateFlow<Int> = _headsUpElevation.asStateFlow()
+
+    private const val KEY_HEADS_UP_TOP_MARGIN = "heads_up_top_margin"
+    private val _headsUpTopMargin = MutableStateFlow(8)
+    val headsUpTopMargin: StateFlow<Int> = _headsUpTopMargin.asStateFlow()
+
+    // Heads-Up Interaction (Swipe, Tap & Snooze) Preferences
+    private const val KEY_HEADS_UP_SWIPE_UP_ACTION = "heads_up_swipe_up_action"
+    private val _headsUpSwipeUpAction = MutableStateFlow(HeadsUpAction.HIDE_BANNER)
+    val headsUpSwipeUpAction: StateFlow<HeadsUpAction> = _headsUpSwipeUpAction.asStateFlow()
+
+    private const val KEY_HEADS_UP_SWIPE_DOWN_ACTION = "heads_up_swipe_down_action"
+    private val _headsUpSwipeDownAction = MutableStateFlow(HeadsUpAction.OPEN_NOTIFICATION)
+    val headsUpSwipeDownAction: StateFlow<HeadsUpAction> = _headsUpSwipeDownAction.asStateFlow()
+
+    private const val KEY_HEADS_UP_SWIPE_LEFT_ACTION = "heads_up_swipe_left_action"
+    private val _headsUpSwipeLeftAction = MutableStateFlow(HeadsUpAction.DISMISS)
+    val headsUpSwipeLeftAction: StateFlow<HeadsUpAction> = _headsUpSwipeLeftAction.asStateFlow()
+
+    private const val KEY_HEADS_UP_SWIPE_RIGHT_ACTION = "heads_up_swipe_right_action"
+    private val _headsUpSwipeRightAction = MutableStateFlow(HeadsUpAction.DISMISS)
+    val headsUpSwipeRightAction: StateFlow<HeadsUpAction> = _headsUpSwipeRightAction.asStateFlow()
+
+    private const val KEY_HEADS_UP_SINGLE_TAP_ACTION = "heads_up_single_tap_action"
+    private val _headsUpSingleTapAction = MutableStateFlow(HeadsUpAction.OPEN_NOTIFICATION)
+    val headsUpSingleTapAction: StateFlow<HeadsUpAction> = _headsUpSingleTapAction.asStateFlow()
+
+    private const val KEY_HEADS_UP_DOUBLE_TAP_ACTION = "heads_up_double_tap_action"
+    private val _headsUpDoubleTapAction = MutableStateFlow(HeadsUpAction.NONE)
+    val headsUpDoubleTapAction: StateFlow<HeadsUpAction> = _headsUpDoubleTapAction.asStateFlow()
+
+    private const val KEY_HEADS_UP_LONG_PRESS_ACTION = "heads_up_long_press_action"
+    private val _headsUpLongPressAction = MutableStateFlow(HeadsUpAction.SNOOZE_APP)
+    val headsUpLongPressAction: StateFlow<HeadsUpAction> = _headsUpLongPressAction.asStateFlow()
+
+    private const val KEY_HEADS_UP_SNOOZE_DURATION_MINUTES = "heads_up_snooze_duration_minutes"
+    private val _headsUpSnoozeDurationMinutes = MutableStateFlow(15)
+    val headsUpSnoozeDurationMinutes: StateFlow<Int> = _headsUpSnoozeDurationMinutes.asStateFlow()
+
+    // Screen Recording Preferences
+    private const val KEY_SCREEN_RECORD_RESOLUTION = "screen_record_resolution"
+    private const val KEY_SCREEN_RECORD_AUDIO_SOURCE = "screen_record_audio_source"
+    private const val KEY_SCREEN_RECORD_FPS = "screen_record_fps"
+    private const val KEY_SCREEN_RECORD_SHOW_TOUCHES = "screen_record_show_touches"
+
+    private val _screenRecordResolution = MutableStateFlow(ScreenRecordResolution.NATIVE)
+    val screenRecordResolution: StateFlow<ScreenRecordResolution> = _screenRecordResolution.asStateFlow()
+
+    private val _screenRecordAudioSource = MutableStateFlow(ScreenRecordAudioSource.MIC)
+    val screenRecordAudioSource: StateFlow<ScreenRecordAudioSource> = _screenRecordAudioSource.asStateFlow()
+
+    private val _screenRecordFps = MutableStateFlow(ScreenRecordFps.FPS_60)
+    val screenRecordFps: StateFlow<ScreenRecordFps> = _screenRecordFps.asStateFlow()
+
+    private val _screenRecordShowTouches = MutableStateFlow(false)
+    val screenRecordShowTouches: StateFlow<Boolean> = _screenRecordShowTouches.asStateFlow()
+
+    private val _themeMode = MutableStateFlow(ThemeMode.SYSTEM)
+    val themeMode: StateFlow<ThemeMode> = _themeMode.asStateFlow()
+
+    private val _hiddenTileIds = MutableStateFlow<Set<String>>(emptySet())
+    val hiddenTileIds: StateFlow<Set<String>> = _hiddenTileIds.asStateFlow()
+
+    private val _gridLayout = MutableStateFlow(QsGridLayout.DEFAULT)
+    val gridLayout: StateFlow<QsGridLayout> = _gridLayout.asStateFlow()
+
+    private val _qqsTileSize = MutableStateFlow(48)
+    val qqsTileSize: StateFlow<Int> = _qqsTileSize.asStateFlow()
+
+    private val _qqsTileCount = MutableStateFlow(6)
+    val qqsTileCount: StateFlow<Int> = _qqsTileCount.asStateFlow()
+
+    private val _editButtonPosition = MutableStateFlow(EditButtonPosition.FOOTER)
+    val editButtonPosition: StateFlow<EditButtonPosition> = _editButtonPosition.asStateFlow()
+
+    private val _showDateInQqsHeader = MutableStateFlow(false)
+    val showDateInQqsHeader: StateFlow<Boolean> = _showDateInQqsHeader.asStateFlow()
+
+    private val _hideDateInExpanded = MutableStateFlow(false)
+    val hideDateInExpanded: StateFlow<Boolean> = _hideDateInExpanded.asStateFlow()
+
+    private val _disableLabelsInExpanded = MutableStateFlow(false)
+    val disableLabelsInExpanded: StateFlow<Boolean> = _disableLabelsInExpanded.asStateFlow()
+
+    private val _pinnedFeatures = MutableStateFlow<List<String>>(emptyList())
+    val pinnedFeatures: StateFlow<List<String>> = _pinnedFeatures.asStateFlow()
+
+    private val _hiddenFeatures = MutableStateFlow<List<String>>(emptyList())
+    val hiddenFeatures: StateFlow<List<String>> = _hiddenFeatures.asStateFlow()
+
+    private val _datePosition = MutableStateFlow(DatePosition.BELOW_TIME)
+    val datePosition: StateFlow<DatePosition> = _datePosition.asStateFlow()
+
+    private val _batteryPercentageLocation = MutableStateFlow(BatteryPercentageLocation.HEADER)
+    val batteryPercentageLocation: StateFlow<BatteryPercentageLocation> = _batteryPercentageLocation.asStateFlow()
+
+    private val _settingsIconLocation = MutableStateFlow(SettingsIconLocation.EXPANDED_QS)
+    val settingsIconLocation: StateFlow<SettingsIconLocation> = _settingsIconLocation.asStateFlow()
+
+    private val _disableClearAllBackground = MutableStateFlow(false)
+    val disableClearAllBackground: StateFlow<Boolean> = _disableClearAllBackground.asStateFlow()
+
+    private val _disableClearAllLabel = MutableStateFlow(false)
+    val disableClearAllLabel: StateFlow<Boolean> = _disableClearAllLabel.asStateFlow()
+
+    private val _clearAllIconSize = MutableStateFlow(24)
+    val clearAllIconSize: StateFlow<Int> = _clearAllIconSize.asStateFlow()
+
+    private val _enableQqsHorizontalScroll = MutableStateFlow(false)
+    val enableQqsHorizontalScroll: StateFlow<Boolean> = _enableQqsHorizontalScroll.asStateFlow()
+
+    private val _enableQqsComplicationsRow = MutableStateFlow(false)
+    val enableQqsComplicationsRow: StateFlow<Boolean> = _enableQqsComplicationsRow.asStateFlow()
+
+    private val _qqs2x1ComplicationIds = MutableStateFlow(DEFAULT_QQS_2X1_COMPLICATION_IDS)
+    val qqs2x1ComplicationIds: StateFlow<List<String>> = _qqs2x1ComplicationIds.asStateFlow()
+
+    private val _qqs2x1HorizontalLine = MutableStateFlow(false)
+    val qqs2x1HorizontalLine: StateFlow<Boolean> = _qqs2x1HorizontalLine.asStateFlow()
+
+    private val _qqs2x1PerimeterProgress = MutableStateFlow(false)
+    val qqs2x1PerimeterProgress: StateFlow<Boolean> = _qqs2x1PerimeterProgress.asStateFlow()
+
+    private val _qqs2x1ActiveCornerDp = MutableStateFlow(28.0f)
+    val qqs2x1ActiveCornerDp: StateFlow<Float> = _qqs2x1ActiveCornerDp.asStateFlow()
+
+    private val _qqs2x1InactiveCornerDp = MutableStateFlow(12.0f)
+    val qqs2x1InactiveCornerDp: StateFlow<Float> = _qqs2x1InactiveCornerDp.asStateFlow()
+
+    private val _qqs2x1TileHeightDp = MutableStateFlow(56)
+    val qqs2x1TileHeightDp: StateFlow<Int> = _qqs2x1TileHeightDp.asStateFlow()
+
+    private val _enablePanelShadows = MutableStateFlow(false)
+    val enablePanelShadows: StateFlow<Boolean> = _enablePanelShadows.asStateFlow()
+
+    private val _enablePanelTopRim = MutableStateFlow(false)
+    val enablePanelTopRim: StateFlow<Boolean> = _enablePanelTopRim.asStateFlow()
+
+    private val _enableTileTopRim = MutableStateFlow(false)
+    val enableTileTopRim: StateFlow<Boolean> = _enableTileTopRim.asStateFlow()
+
+    private val _topRimAlpha = MutableStateFlow(0.20f)
+    val topRimAlpha: StateFlow<Float> = _topRimAlpha.asStateFlow()
+
+    private val _panelShadowElevation = MutableStateFlow(8f)
+    val panelShadowElevation: StateFlow<Float> = _panelShadowElevation.asStateFlow()
+
+    private val _panelShadowOffsetY = MutableStateFlow(0f)
+    val panelShadowOffsetY: StateFlow<Float> = _panelShadowOffsetY.asStateFlow()
+
+    private val _panelShadowAlpha = MutableStateFlow(0.35f)
+    val panelShadowAlpha: StateFlow<Float> = _panelShadowAlpha.asStateFlow()
+
+    private val _useClearAllFab = MutableStateFlow(false)
+    val useClearAllFab: StateFlow<Boolean> = _useClearAllFab.asStateFlow()
+
+    private val _clearAllFabPosition = MutableStateFlow(ClearAllFabPosition.CENTER)
+    val clearAllFabPosition: StateFlow<ClearAllFabPosition> = _clearAllFabPosition.asStateFlow()
+
+    private val _clearAllFabShape = MutableStateFlow(ClearAllFabShape.CIRCLE)
+    val clearAllFabShape: StateFlow<ClearAllFabShape> = _clearAllFabShape.asStateFlow()
+
+    private val _clearAllFabShapeId = MutableStateFlow("circle")
+    val clearAllFabShapeId: StateFlow<String> = _clearAllFabShapeId.asStateFlow()
+
+    private val _clearAllFabIcon = MutableStateFlow(ClearAllFabIcon.CLEAR_ALL)
+    val clearAllFabIcon: StateFlow<ClearAllFabIcon> = _clearAllFabIcon.asStateFlow()
+
+    private val _clearAllFabOffsetX = MutableStateFlow(0f)
+    val clearAllFabOffsetX: StateFlow<Float> = _clearAllFabOffsetX.asStateFlow()
+
+    private val _clearAllFabOffsetY = MutableStateFlow(0f)
+    val clearAllFabOffsetY: StateFlow<Float> = _clearAllFabOffsetY.asStateFlow()
+
+    private val _clearAllFabSize = MutableStateFlow(64)
+    val clearAllFabSize: StateFlow<Int> = _clearAllFabSize.asStateFlow()
+
+    private val _enabledTileShapeId = MutableStateFlow("circle")
+    val enabledTileShapeId: StateFlow<String> = _enabledTileShapeId.asStateFlow()
+
+    private val _disabledTileShapeId = MutableStateFlow("circle")
+    val disabledTileShapeId: StateFlow<String> = _disabledTileShapeId.asStateFlow()
+
+    private val _complicationTileShapeId = MutableStateFlow("circle")
+    val complicationTileShapeId: StateFlow<String> = _complicationTileShapeId.asStateFlow()
+
+    private val _complicationTileShape = MutableStateFlow(TileShape.CIRCLE)
+    val complicationTileShape: StateFlow<TileShape> = _complicationTileShape.asStateFlow()
+
+    private val _inactiveComplicationTileShapeId = MutableStateFlow("circle")
+    val inactiveComplicationTileShapeId: StateFlow<String> = _inactiveComplicationTileShapeId.asStateFlow()
+
+    private val _inactiveComplicationTileShape = MutableStateFlow(TileShape.CIRCLE)
+    val inactiveComplicationTileShape: StateFlow<TileShape> = _inactiveComplicationTileShape.asStateFlow()
+
+    private val _complicationArcThicknessDp = MutableStateFlow(4.0f)
+    val complicationArcThicknessDp: StateFlow<Float> = _complicationArcThicknessDp.asStateFlow()
+
+    private val _enabledTileShape = MutableStateFlow(TileShape.CIRCLE)
+    val enabledTileShape: StateFlow<TileShape> = _enabledTileShape.asStateFlow()
+
+    private val _disabledTileShape = MutableStateFlow(TileShape.CIRCLE)
+    val disabledTileShape: StateFlow<TileShape> = _disabledTileShape.asStateFlow()
+
+    private val _tileShape = _enabledTileShape
+    val tileShape: StateFlow<TileShape> = _tileShape.asStateFlow()
+
+    private val _activeSquareShape = MutableStateFlow(false)
+    val activeSquareShape: StateFlow<Boolean> = _activeSquareShape.asStateFlow()
+
+    private val _tileOutlineEnabled = MutableStateFlow(false)
+    val tileOutlineEnabled: StateFlow<Boolean> = _tileOutlineEnabled.asStateFlow()
+
+    private val _tileOutlineThicknessDp = MutableStateFlow(1.2f)
+    val tileOutlineThicknessDp: StateFlow<Float> = _tileOutlineThicknessDp.asStateFlow()
+
+    private val _complicationOutlineEnabled = MutableStateFlow(false)
+    val complicationOutlineEnabled: StateFlow<Boolean> = _complicationOutlineEnabled.asStateFlow()
+
+    private val _hideQqsDragHandle = MutableStateFlow(false)
+    val hideQqsDragHandle: StateFlow<Boolean> = _hideQqsDragHandle.asStateFlow()
+
+    private val _hideQqsEmptyNotifLabels = MutableStateFlow(false)
+    val hideQqsEmptyNotifLabels: StateFlow<Boolean> = _hideQqsEmptyNotifLabels.asStateFlow()
+
+    private val _dragHandleVerticalOffset = MutableStateFlow(4f)
+    val dragHandleVerticalOffset: StateFlow<Float> = _dragHandleVerticalOffset.asStateFlow()
+
+    private val _dragHandleLength = MutableStateFlow(36f)
+    val dragHandleLength: StateFlow<Float> = _dragHandleLength.asStateFlow()
+
+    private val _showCarrier = MutableStateFlow(true)
+    val showCarrier: StateFlow<Boolean> = _showCarrier.asStateFlow()
+
+    private val _showCarrierDivider = MutableStateFlow(true)
+    val showCarrierDivider: StateFlow<Boolean> = _showCarrierDivider.asStateFlow()
+
+    private val _hideCarrierInExpanded = MutableStateFlow(false)
+    val hideCarrierInExpanded: StateFlow<Boolean> = _hideCarrierInExpanded.asStateFlow()
+
+    private val _brightnessAtBottom = MutableStateFlow(false)
+    val brightnessAtBottom: StateFlow<Boolean> = _brightnessAtBottom.asStateFlow()
+
+    private val _brightnessInQqs = MutableStateFlow(false)
+    val brightnessInQqs: StateFlow<Boolean> = _brightnessInQqs.asStateFlow()
+
+    private val _hideBrightnessPercentage = MutableStateFlow(false)
+    val hideBrightnessPercentage: StateFlow<Boolean> = _hideBrightnessPercentage.asStateFlow()
+
+    private val _hideBrightnessIcon = MutableStateFlow(false)
+    val hideBrightnessIcon: StateFlow<Boolean> = _hideBrightnessIcon.asStateFlow()
+
+    private val _showBrightnessPlusMinus = MutableStateFlow(false)
+    val showBrightnessPlusMinus: StateFlow<Boolean> = _showBrightnessPlusMinus.asStateFlow()
+
+    private val _showBrightnessControlsBackground = MutableStateFlow(false)
+    val showBrightnessControlsBackground: StateFlow<Boolean> = _showBrightnessControlsBackground.asStateFlow()
+
+    private val _minBrightness = MutableStateFlow(1)
+    val minBrightness: StateFlow<Int> = _minBrightness.asStateFlow()
+
+    private val _maxBrightness = MutableStateFlow(2047)
+    val maxBrightness: StateFlow<Int> = _maxBrightness.asStateFlow()
+
+    private val _progressBarStyle = MutableStateFlow(ProgressBarStyle.DEFAULT)
+    val progressBarStyle: StateFlow<ProgressBarStyle> = _progressBarStyle.asStateFlow()
+
+    private val _wavyProgressBars = MutableStateFlow(false)
+    val wavyProgressBars: StateFlow<Boolean> = _wavyProgressBars.asStateFlow()
+
+    private val _enableContainerBlur = MutableStateFlow(false)
+    val enableContainerBlur: StateFlow<Boolean> = _enableContainerBlur.asStateFlow()
+
+    private val _blurOnlyBehindQsCard = MutableStateFlow(false)
+    val blurOnlyBehindQsCard: StateFlow<Boolean> = _blurOnlyBehindQsCard.asStateFlow()
+
+    private val _enableNotificationBlur = MutableStateFlow(true)
+    val enableNotificationBlur: StateFlow<Boolean> = _enableNotificationBlur.asStateFlow()
+
+    private val _containerBlurRadiusDp = MutableStateFlow(24f)
+    val containerBlurRadiusDp: StateFlow<Float> = _containerBlurRadiusDp.asStateFlow()
+
+    private val _containerBlurTransparency = MutableStateFlow(0.40f)
+    val containerBlurTransparency: StateFlow<Float> = _containerBlurTransparency.asStateFlow()
+
+    private val _glassPerformanceMode = MutableStateFlow(false)
+    val glassPerformanceMode: StateFlow<Boolean> = _glassPerformanceMode.asStateFlow()
+
+    private val _invisibleStatusBarTrigger = MutableStateFlow(false)
+    val invisibleStatusBarTrigger: StateFlow<Boolean> = _invisibleStatusBarTrigger.asStateFlow()
+
+    private val _forceImmersiveTrigger = MutableStateFlow(false)
+    val forceImmersiveTrigger: StateFlow<Boolean> = _forceImmersiveTrigger.asStateFlow()
+
+    private val _overrideSystemQs = MutableStateFlow(false)
+    val overrideSystemQs: StateFlow<Boolean> = _overrideSystemQs.asStateFlow()
+
+    private val _strictShadeDetection = MutableStateFlow(false)
+    val strictShadeDetection: StateFlow<Boolean> = _strictShadeDetection.asStateFlow()
+
+    private val _autoSystemPanelClosing = MutableStateFlow(android.os.Build.VERSION.SDK_INT in 31..35)
+    val autoSystemPanelClosing: StateFlow<Boolean> = _autoSystemPanelClosing.asStateFlow()
+
+    private val _detectorCooldownMs = MutableStateFlow(280)
+    val detectorCooldownMs: StateFlow<Int> = _detectorCooldownMs.asStateFlow()
+
+    private val _panelReplacementDelayMs = MutableStateFlow(0)
+    val panelReplacementDelayMs: StateFlow<Int> = _panelReplacementDelayMs.asStateFlow()
+
+    private val defaultWhitelist = setOf(
+        "com.android.systemui",
+        "com.google.android.systemui",
+        "com.miui.systemui",
+        "com.samsung.android.systemui",
+        "com.nothing.systemui",
+        "com.oneplus.systemui",
+        "com.oppo.systemui",
+        "com.vivo.systemui",
+        "com.motorola.systemui",
+        "com.transsion.systemui",
+        "com.realme.systemui",
+        "com.asus.systemui",
+        "com.huawei.systemui",
+        "com.honor.systemui",
+        "com.sony.systemui",
+        "com.lge.systemui"
+    )
+
+    private val _stockShadeWhitelist = MutableStateFlow<Set<String>>(defaultWhitelist)
+    val stockShadeWhitelist: StateFlow<Set<String>> = _stockShadeWhitelist.asStateFlow()
+
+    private val _customBlacklistPackages = MutableStateFlow<Set<String>>(emptySet())
+    val customBlacklistPackages: StateFlow<Set<String>> = _customBlacklistPackages.asStateFlow()
+
+    private val _customBlacklistClasses = MutableStateFlow<Set<String>>(emptySet())
+    val customBlacklistClasses: StateFlow<Set<String>> = _customBlacklistClasses.asStateFlow()
+
+    private val _forceShowMediaPreview = MutableStateFlow(false)
+    val forceShowMediaPreview: StateFlow<Boolean> = _forceShowMediaPreview.asStateFlow()
+
+    private val _endlessRootMode = MutableStateFlow(false)
+    val endlessRootMode: StateFlow<Boolean> = _endlessRootMode.asStateFlow()
+
+    private val _showMediaInNotificationContainer = MutableStateFlow(false)
+    val showMediaInNotificationContainer: StateFlow<Boolean> = _showMediaInNotificationContainer.asStateFlow()
+
+    private val _mediaNotificationStyle = MutableStateFlow(MediaNotificationStyle.ANDROID_10)
+    val mediaNotificationStyle: StateFlow<MediaNotificationStyle> = _mediaNotificationStyle.asStateFlow()
+
+    private val _useMediaArtworkColors = MutableStateFlow(true)
+    val useMediaArtworkColors: StateFlow<Boolean> = _useMediaArtworkColors.asStateFlow()
+
+    private val initLock = Any()
+    @Volatile
+    private var isPrefsInitialized = false
+
+    fun init(context: Context, forceRefresh: Boolean = false) {
+        if (isPrefsInitialized && !forceRefresh) return
+        synchronized(initLock) {
+            if (isPrefsInitialized && !forceRefresh) return
+            val appContext = context.applicationContext
+            val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val themeSaved = prefs.getString(KEY_THEME_MODE, ThemeMode.SYSTEM.id)
+        _themeMode.value = ThemeMode.fromId(themeSaved)
+        val saved = prefs.getString(KEY_GRID_LAYOUT, QsGridLayout.DEFAULT.id)
+        _gridLayout.value = QsGridLayout.fromId(saved)
+        val savedTileSize = prefs.getInt(KEY_QQS_TILE_SIZE, 48)
+        _qqsTileSize.value = if (savedTileSize in 32..72) savedTileSize else 48
+        _qqsTileCount.value = prefs.getInt(KEY_QQS_TILE_COUNT, 6)
+        val editPosSaved = prefs.getString(KEY_EDIT_BUTTON_POSITION, EditButtonPosition.FOOTER.id)
+        _editButtonPosition.value = EditButtonPosition.fromId(editPosSaved)
+
+        val savedDatePos = prefs.getString(KEY_DATE_POSITION, null)
+        if (savedDatePos != null) {
+            _datePosition.value = DatePosition.fromId(savedDatePos)
+            _showDateInQqsHeader.value = (_datePosition.value == DatePosition.NEXT_TO_TIME)
+        } else {
+            val legacyInline = prefs.getBoolean(KEY_SHOW_DATE_IN_QQS_HEADER, false)
+            _datePosition.value = if (legacyInline) DatePosition.NEXT_TO_TIME else DatePosition.BELOW_TIME
+            _showDateInQqsHeader.value = legacyInline
+        }
+
+        val savedBatteryLoc = prefs.getString("battery_percentage_location", BatteryPercentageLocation.HEADER.id)
+        _batteryPercentageLocation.value = BatteryPercentageLocation.fromId(savedBatteryLoc)
+
+        val savedSettingsLoc = prefs.getString("settings_icon_location", SettingsIconLocation.EXPANDED_QS.id)
+        _settingsIconLocation.value = SettingsIconLocation.fromId(savedSettingsLoc)
+
+        _disableClearAllBackground.value = prefs.getBoolean(KEY_DISABLE_CLEAR_ALL_BG, false)
+        _disableClearAllLabel.value = prefs.getBoolean(KEY_DISABLE_CLEAR_ALL_LABEL, false)
+        _clearAllIconSize.value = prefs.getInt(KEY_CLEAR_ALL_ICON_SIZE, 24)
+        _enableQqsHorizontalScroll.value = prefs.getBoolean(KEY_ENABLE_QQS_HORIZONTAL_SCROLL, false)
+        _enableQqsComplicationsRow.value = prefs.getBoolean(KEY_ENABLE_QQS_COMPLICATIONS_ROW, false)
+        val savedQqs2x1Ids = prefs.getString(KEY_QQS_2X1_COMPLICATION_IDS, null)
+        _qqs2x1ComplicationIds.value = if (!savedQqs2x1Ids.isNullOrBlank()) {
+            savedQqs2x1Ids.split(",").map { it.trim() }.filter { it.isNotEmpty() }.ifEmpty { DEFAULT_QQS_2X1_COMPLICATION_IDS }
+        } else {
+            DEFAULT_QQS_2X1_COMPLICATION_IDS
+        }
+        _qqs2x1HorizontalLine.value = prefs.getBoolean(KEY_QQS_2X1_HORIZONTAL_LINE, false)
+        _qqs2x1PerimeterProgress.value = prefs.getBoolean(KEY_QQS_2X1_PERIMETER_PROGRESS, false)
+        _qqs2x1ActiveCornerDp.value = prefs.getFloat(KEY_QQS_2X1_ACTIVE_CORNER_DP, 28.0f).coerceIn(0.0f, 40.0f)
+        _qqs2x1InactiveCornerDp.value = prefs.getFloat(KEY_QQS_2X1_INACTIVE_CORNER_DP, 12.0f).coerceIn(0.0f, 40.0f)
+        _qqs2x1TileHeightDp.value = prefs.getInt(KEY_QQS_2X1_TILE_HEIGHT_DP, 56).coerceIn(40, 84)
+        _enablePanelShadows.value = prefs.getBoolean(KEY_ENABLE_PANEL_SHADOWS, false)
+        _enablePanelTopRim.value = prefs.getBoolean(KEY_ENABLE_PANEL_TOP_RIM, false)
+        _enableTileTopRim.value = prefs.getBoolean(KEY_ENABLE_TILE_TOP_RIM, false)
+        _topRimAlpha.value = prefs.getFloat(KEY_TOP_RIM_ALPHA, 0.20f).coerceIn(0.05f, 0.30f)
+        _panelShadowElevation.value = prefs.getFloat(KEY_PANEL_SHADOW_ELEVATION, 8f)
+        _panelShadowOffsetY.value = prefs.getFloat(KEY_PANEL_SHADOW_OFFSET_Y, 0f)
+        _panelShadowAlpha.value = prefs.getFloat(KEY_PANEL_SHADOW_ALPHA, 0.35f)
+        _useClearAllFab.value = prefs.getBoolean(KEY_USE_CLEAR_ALL_FAB, false)
+        _clearAllFabPosition.value = ClearAllFabPosition.fromId(prefs.getString(KEY_CLEAR_ALL_FAB_POSITION, null))
+        _clearAllFabShape.value = ClearAllFabShape.fromId(prefs.getString(KEY_CLEAR_ALL_FAB_SHAPE, null))
+        val savedFabShapeId = prefs.getString(KEY_CLEAR_ALL_FAB_SHAPE_ID, null)
+            ?: prefs.getString(KEY_CLEAR_ALL_FAB_SHAPE, "circle") ?: "circle"
+        _clearAllFabShapeId.value = savedFabShapeId
+        _clearAllFabIcon.value = ClearAllFabIcon.fromId(prefs.getString(KEY_CLEAR_ALL_FAB_ICON, null))
+        _clearAllFabOffsetX.value = prefs.getFloat(KEY_CLEAR_ALL_FAB_OFFSET_X, 0f)
+        _clearAllFabOffsetY.value = prefs.getFloat(KEY_CLEAR_ALL_FAB_OFFSET_Y, 0f)
+        _clearAllFabSize.value = prefs.getInt(KEY_CLEAR_ALL_FAB_SIZE, 64)
+        com.example.ui.shape.QsShapeManager.init(context)
+        val savedEnabledTileShape = prefs.getString(KEY_ENABLED_TILE_SHAPE, null) ?: prefs.getString(KEY_TILE_SHAPE, null)
+        if (savedEnabledTileShape != null) {
+            _enabledTileShapeId.value = savedEnabledTileShape
+            val shape = TileShape.fromId(savedEnabledTileShape)
+            _enabledTileShape.value = shape
+            _activeSquareShape.value = (shape == TileShape.SQUIRCLE || shape == TileShape.SQUARE)
+        } else {
+            val legacySquare = prefs.getBoolean(KEY_ACTIVE_SQUARE_SHAPE, false)
+            _activeSquareShape.value = legacySquare
+            val shape = if (legacySquare) TileShape.SQUIRCLE else TileShape.CIRCLE
+            _enabledTileShape.value = shape
+            _enabledTileShapeId.value = shape.id
+        }
+        val savedDisabledTileShape = prefs.getString(KEY_DISABLED_TILE_SHAPE, null)
+        if (savedDisabledTileShape != null) {
+            _disabledTileShapeId.value = savedDisabledTileShape
+            _disabledTileShape.value = TileShape.fromId(savedDisabledTileShape)
+        } else {
+            _disabledTileShapeId.value = "circle"
+            _disabledTileShape.value = TileShape.CIRCLE
+        }
+        val savedComplicationShape = try {
+            prefs.getString(KEY_COMPLICATION_TILE_SHAPE, null) ?: "circle"
+        } catch (_: ClassCastException) {
+            prefs.edit().putString(KEY_COMPLICATION_TILE_SHAPE, "circle").apply()
+            "circle"
+        }
+        _complicationTileShapeId.value = savedComplicationShape
+        _complicationTileShape.value = TileShape.fromId(savedComplicationShape)
+        val savedInactiveComplicationShape = try {
+            prefs.getString(KEY_INACTIVE_COMPLICATION_TILE_SHAPE, null) ?: "circle"
+        } catch (_: ClassCastException) {
+            prefs.edit().putString(KEY_INACTIVE_COMPLICATION_TILE_SHAPE, "circle").apply()
+            "circle"
+        }
+        _inactiveComplicationTileShapeId.value = savedInactiveComplicationShape
+        _inactiveComplicationTileShape.value = TileShape.fromId(savedInactiveComplicationShape)
+        _complicationArcThicknessDp.value = prefs.getFloat(KEY_COMPLICATION_ARC_THICKNESS, 4.0f).coerceIn(1.0f, 8.0f)
+        _footerIconBackground.value = prefs.getBoolean(KEY_FOOTER_ICON_BACKGROUND, false)
+        _footerOuterSpacing.value = prefs.getBoolean(KEY_FOOTER_OUTER_SPACING, false)
+        _footerOuterCorner.value = prefs.getFloat(KEY_FOOTER_OUTER_CORNER, 10.0f)
+        _footerInnerCorner.value = prefs.getFloat(KEY_FOOTER_INNER_CORNER, 3.0f)
+        _footerSpacing.value = prefs.getFloat(KEY_FOOTER_SPACING, 3.0f)
+        _dateBackgroundEnabled.value = prefs.getBoolean(KEY_DATE_BACKGROUND_ENABLED, false)
+        _dateBackgroundCorner.value = prefs.getFloat(KEY_DATE_BACKGROUND_CORNER, 10.0f).coerceIn(0f, 24f)
+        _batteryBackgroundEnabled.value = prefs.getBoolean(KEY_BATTERY_BACKGROUND_ENABLED, false)
+        _batteryBackgroundCorner.value = prefs.getFloat(KEY_BATTERY_BACKGROUND_CORNER, 10.0f).coerceIn(0f, 24f)
+        _clockBackgroundEnabled.value = prefs.getBoolean(KEY_CLOCK_BACKGROUND_ENABLED, false)
+        _clockBackgroundCorner.value = prefs.getFloat(KEY_CLOCK_BACKGROUND_CORNER, 10.0f).coerceIn(0f, 24f)
+        _carrierBackgroundEnabled.value = prefs.getBoolean(KEY_CARRIER_BACKGROUND_ENABLED, false)
+        _carrierBackgroundCorner.value = prefs.getFloat(KEY_CARRIER_BACKGROUND_CORNER, 10.0f).coerceIn(0f, 24f)
+        _qsPageIndicatorStyle.value = QsPageIndicatorStyle.fromId(prefs.getString(KEY_QS_PAGE_INDICATOR_STYLE, null))
+        _piActiveLineThickness.value = prefs.getFloat(KEY_PI_ACTIVE_LINE_THICKNESS, 4.0f).coerceIn(1f, 10f)
+        _piInactiveLineThickness.value = prefs.getFloat(KEY_PI_INACTIVE_LINE_THICKNESS, 3.0f).coerceIn(1f, 10f)
+        _piActiveLineWidth.value = prefs.getFloat(KEY_PI_ACTIVE_LINE_WIDTH, 22.0f).coerceIn(8f, 48f)
+        _piInactiveLineWidth.value = prefs.getFloat(KEY_PI_INACTIVE_LINE_WIDTH, 12.0f).coerceIn(4f, 32f)
+        _piActiveDotRadius.value = prefs.getFloat(KEY_PI_ACTIVE_DOT_RADIUS, 3.5f).coerceIn(1.5f, 8f)
+        _piInactiveDotRadius.value = prefs.getFloat(KEY_PI_INACTIVE_DOT_RADIUS, 2.5f).coerceIn(1.0f, 6f)
+        _piActiveSlidingThickness.value = prefs.getFloat(KEY_PI_ACTIVE_SLIDING_THICKNESS, 4.0f).coerceIn(1f, 12f)
+        _piInactiveSlidingThickness.value = prefs.getFloat(KEY_PI_INACTIVE_SLIDING_THICKNESS, 4.0f).coerceIn(1f, 12f)
+        _moveCollapseToQqsFooter.value = prefs.getBoolean(KEY_MOVE_COLLAPSE_TO_QQS_FOOTER, false)
+        _carrierDividerAsLine.value = prefs.getBoolean(KEY_CARRIER_DIVIDER_AS_LINE, false)
+        _tileOutlineEnabled.value = prefs.getBoolean(KEY_TILE_OUTLINE_ENABLED, false)
+        _tileOutlineThicknessDp.value = prefs.getFloat(KEY_TILE_OUTLINE_THICKNESS, 1.2f).coerceIn(0.5f, 6.0f)
+        _complicationOutlineEnabled.value = prefs.getBoolean(KEY_COMPLICATION_OUTLINE_ENABLED, false)
+        _hideQqsDragHandle.value = prefs.getBoolean(KEY_HIDE_QQS_DRAG_HANDLE, false)
+        _hideQqsEmptyNotifLabels.value = prefs.getBoolean(KEY_HIDE_QQS_EMPTY_NOTIF_LABELS, false)
+        _dragHandleVerticalOffset.value = prefs.getFloat(KEY_DRAG_HANDLE_VERTICAL_OFFSET, 4f)
+        _dragHandleLength.value = prefs.getFloat(KEY_DRAG_HANDLE_LENGTH, 36f)
+        _showCarrier.value = prefs.getBoolean(KEY_SHOW_CARRIER, true)
+        _showCarrierDivider.value = prefs.getBoolean(KEY_SHOW_CARRIER_DIVIDER, true)
+        _hideCarrierInExpanded.value = prefs.getBoolean(KEY_HIDE_CARRIER_IN_EXPANDED, false)
+        _brightnessAtBottom.value = prefs.getBoolean(KEY_BRIGHTNESS_AT_BOTTOM, false)
+        _brightnessInQqs.value = prefs.getBoolean(KEY_BRIGHTNESS_IN_QQS, false)
+        _hideBrightnessPercentage.value = prefs.getBoolean(KEY_HIDE_BRIGHTNESS_PERCENTAGE, false)
+        _hideBrightnessIcon.value = prefs.getBoolean(KEY_HIDE_BRIGHTNESS_ICON, false)
+        _showBrightnessPlusMinus.value = prefs.getBoolean(KEY_SHOW_BRIGHTNESS_PLUS_MINUS, false)
+        _showBrightnessControlsBackground.value = prefs.getBoolean(KEY_SHOW_BRIGHTNESS_CONTROLS_BACKGROUND, false)
+        _showBrightnessGradient.value = prefs.getBoolean(KEY_SHOW_BRIGHTNESS_GRADIENT, false)
+        _minBrightness.value = prefs.getInt(KEY_MIN_BRIGHTNESS, 1)
+        _maxBrightness.value = prefs.getInt(KEY_MAX_BRIGHTNESS, 2047)
+        val savedStyleId = prefs.getString(KEY_PROGRESS_BAR_STYLE, null)
+        val resolvedStyle = if (savedStyleId != null) {
+            ProgressBarStyle.fromId(savedStyleId)
+        } else {
+            if (prefs.contains(KEY_WAVY_PROGRESS_BARS)) {
+                if (prefs.getBoolean(KEY_WAVY_PROGRESS_BARS, false)) ProgressBarStyle.WAVY else ProgressBarStyle.DEFAULT
+            } else {
+                ProgressBarStyle.DEFAULT
+            }
+        }
+        _progressBarStyle.value = resolvedStyle
+        _wavyProgressBars.value = (resolvedStyle == ProgressBarStyle.WAVY)
+        _enableContainerBlur.value = prefs.getBoolean(KEY_ENABLE_CONTAINER_BLUR, false)
+        _blurOnlyBehindQsCard.value = prefs.getBoolean(KEY_BLUR_ONLY_BEHIND_QS_CARD, false)
+        _enableNotificationBlur.value = prefs.getBoolean(KEY_ENABLE_NOTIFICATION_BLUR, true)
+        _containerBlurRadiusDp.value = prefs.getFloat(KEY_CONTAINER_BLUR_SENSITIVITY_DP, 24f).coerceIn(0f, 60f)
+        _containerBlurTransparency.value = prefs.getFloat(KEY_CONTAINER_BLUR_TRANSPARENCY, 0.40f).coerceIn(0f, 0.95f)
+        _glassPerformanceMode.value = prefs.getBoolean(KEY_GLASS_PERFORMANCE_MODE, false)
+        val savedPanelStyleId = prefs.getString(KEY_PANEL_STYLE, null)
+        val resolvedPanelStyle = if (savedPanelStyleId != null) {
+            QsPanelStyle.fromId(savedPanelStyleId)
+        } else if (prefs.getBoolean(KEY_ANDROID_OREO_STYLE, false)) {
+            QsPanelStyle.ANDROID_OREO
+        } else {
+            QsPanelStyle.ANDROID_MARSHMALLOW
+        }
+        _panelStyle.value = resolvedPanelStyle
+        _isAndroidOreoStyle.value = (resolvedPanelStyle == QsPanelStyle.ANDROID_OREO)
+        _isAndroidMarshmallowStyle.value = (resolvedPanelStyle == QsPanelStyle.ANDROID_MARSHMALLOW)
+        _isAndroidKitKatStyle.value = (resolvedPanelStyle == QsPanelStyle.ANDROID_KITKAT)
+        if ((resolvedPanelStyle == QsPanelStyle.ANDROID_KITKAT || resolvedPanelStyle == QsPanelStyle.ANDROID_MARSHMALLOW) && !prefs.contains(KEY_GRID_LAYOUT)) {
+            _gridLayout.value = QsGridLayout.GRID_3X3
+        }
+        _invisibleStatusBarTrigger.value = prefs.getBoolean(KEY_INVISIBLE_STATUS_BAR_TRIGGER, false)
+        _forceImmersiveTrigger.value = prefs.getBoolean(KEY_FORCE_IMMERSIVE_TRIGGER, false)
+        _overrideSystemQs.value = prefs.getBoolean(KEY_OVERRIDE_SYSTEM_QS, false)
+        _strictShadeDetection.value = prefs.getBoolean(KEY_STRICT_SHADE_DETECTION, false)
+        _autoSystemPanelClosing.value = prefs.getBoolean(
+            KEY_AUTO_SYSTEM_PANEL_CLOSING,
+            android.os.Build.VERSION.SDK_INT in 31..35
+        )
+        val savedCooldown = prefs.getInt(KEY_DETECTOR_COOLDOWN_MS, 280)
+        _detectorCooldownMs.value = savedCooldown.coerceIn(10, 1000)
+        val savedReplacementDelay = prefs.getInt(KEY_PANEL_REPLACEMENT_DELAY_MS, 0)
+        _panelReplacementDelayMs.value = savedReplacementDelay.coerceIn(0, 1000)
+        val savedWhitelist = prefs.getStringSet(KEY_STOCK_SHADE_WHITELIST, null)
+        if (!savedWhitelist.isNullOrEmpty()) {
+            _stockShadeWhitelist.value = savedWhitelist
+        } else {
+            _stockShadeWhitelist.value = defaultWhitelist
+        }
+        val savedBlacklistPkgs = prefs.getStringSet(KEY_CUSTOM_BLACKLIST_PACKAGES, null)
+        if (!savedBlacklistPkgs.isNullOrEmpty()) {
+            _customBlacklistPackages.value = savedBlacklistPkgs
+        }
+        val savedBlacklistClasses = prefs.getStringSet(KEY_CUSTOM_BLACKLIST_CLASSES, null)
+        if (!savedBlacklistClasses.isNullOrEmpty()) {
+            _customBlacklistClasses.value = savedBlacklistClasses
+        }
+        _forceShowMediaPreview.value = prefs.getBoolean(KEY_FORCE_SHOW_MEDIA_PREVIEW, false)
+        _endlessRootMode.value = prefs.getBoolean(KEY_ENDLESS_ROOT_MODE, false)
+        _showMediaInNotificationContainer.value = prefs.getBoolean(KEY_SHOW_MEDIA_IN_NOTIFICATION_CONTAINER, false)
+        val savedMediaNotifStyle = prefs.getString(KEY_MEDIA_NOTIFICATION_STYLE, null)
+        _mediaNotificationStyle.value = MediaNotificationStyle.fromId(savedMediaNotifStyle)
+        _useMediaArtworkColors.value = prefs.getBoolean(KEY_USE_MEDIA_ARTWORK_COLORS, true)
+        _enableCustomVolumePanel.value = prefs.getBoolean(KEY_ENABLE_CUSTOM_VOLUME_PANEL, true)
+        _enableSystemHeadsUp.value = prefs.getBoolean(KEY_ENABLE_SYSTEM_HEADS_UP, true)
+        _enableHeadsUpOverlay.value = prefs.getBoolean(KEY_ENABLE_HEADS_UP_OVERLAY, true)
+        _headsUpTimeoutSeconds.value = prefs.getInt(KEY_HEADS_UP_TIMEOUT_SECONDS, 4)
+        _headsUpEdgeToEdge.value = prefs.getBoolean(KEY_HEADS_UP_EDGE_TO_EDGE, false)
+        _headsUpCornerRadius.value = prefs.getInt(KEY_HEADS_UP_CORNER_RADIUS, 8)
+        _headsUpElevation.value = prefs.getInt(KEY_HEADS_UP_ELEVATION, 8)
+        _headsUpTopMargin.value = prefs.getInt(KEY_HEADS_UP_TOP_MARGIN, 8)
+        _headsUpSwipeUpAction.value = HeadsUpAction.fromId(prefs.getString(KEY_HEADS_UP_SWIPE_UP_ACTION, HeadsUpAction.HIDE_BANNER.id))
+        _headsUpSwipeDownAction.value = HeadsUpAction.fromId(prefs.getString(KEY_HEADS_UP_SWIPE_DOWN_ACTION, HeadsUpAction.OPEN_NOTIFICATION.id))
+        _headsUpSwipeLeftAction.value = HeadsUpAction.fromId(prefs.getString(KEY_HEADS_UP_SWIPE_LEFT_ACTION, HeadsUpAction.DISMISS.id))
+        _headsUpSwipeRightAction.value = HeadsUpAction.fromId(prefs.getString(KEY_HEADS_UP_SWIPE_RIGHT_ACTION, HeadsUpAction.DISMISS.id))
+        _headsUpSingleTapAction.value = HeadsUpAction.fromId(prefs.getString(KEY_HEADS_UP_SINGLE_TAP_ACTION, HeadsUpAction.OPEN_NOTIFICATION.id))
+        _headsUpDoubleTapAction.value = HeadsUpAction.fromId(prefs.getString(KEY_HEADS_UP_DOUBLE_TAP_ACTION, HeadsUpAction.NONE.id))
+        _headsUpLongPressAction.value = HeadsUpAction.fromId(prefs.getString(KEY_HEADS_UP_LONG_PRESS_ACTION, HeadsUpAction.SNOOZE_APP.id))
+        _headsUpSnoozeDurationMinutes.value = prefs.getInt(KEY_HEADS_UP_SNOOZE_DURATION_MINUTES, 15)
+        val hiddenSaved = prefs.getString(KEY_HIDDEN_TILE_IDS, "") ?: ""
+        _hiddenTileIds.value = hiddenSaved.split(",").filter { it.isNotBlank() }.toSet()
+
+        // Screen Record
+        val resSaved = prefs.getString(KEY_SCREEN_RECORD_RESOLUTION, ScreenRecordResolution.NATIVE.id)
+        _screenRecordResolution.value = ScreenRecordResolution.fromId(resSaved)
+        val audioSaved = prefs.getString(KEY_SCREEN_RECORD_AUDIO_SOURCE, ScreenRecordAudioSource.MIC.id)
+        _screenRecordAudioSource.value = ScreenRecordAudioSource.fromId(audioSaved)
+        val fpsSaved = prefs.getString(KEY_SCREEN_RECORD_FPS, ScreenRecordFps.FPS_60.id)
+        _screenRecordFps.value = ScreenRecordFps.fromId(fpsSaved)
+        _screenRecordShowTouches.value = prefs.getBoolean(KEY_SCREEN_RECORD_SHOW_TOUCHES, false)
+
+        val sysAnimatorScale = try {
+            android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1.0f)
+        } catch (e: Exception) {
+            1.0f
+        }
+        _animationSpeedScale.value = prefs.getFloat(KEY_ANIMATION_SPEED_SCALE, sysAnimatorScale)
+        _disablePanelAnimations.value = prefs.getBoolean(KEY_DISABLE_PANEL_ANIMATIONS, false)
+        _usePrimeCoreAffinity.value = prefs.getBoolean(KEY_USE_PRIME_CORE_AFFINITY, false)
+        _showCustomHeaderImage.value = prefs.getBoolean(KEY_SHOW_CUSTOM_HEADER_IMAGE, false)
+        _customHeaderImageUri.value = prefs.getString(KEY_CUSTOM_HEADER_IMAGE_URI, "") ?: ""
+        _customHeaderImageTitle.value = prefs.getString(KEY_CUSTOM_HEADER_IMAGE_TITLE, "Header Banner") ?: "Header Banner"
+        _customHeaderImageHeight.value = prefs.getFloat(KEY_CUSTOM_HEADER_IMAGE_HEIGHT, 85f)
+        _customHeaderImageOpacity.value = prefs.getFloat(KEY_CUSTOM_HEADER_IMAGE_OPACITY, 1.0f)
+        _showCustomHeaderMonetGradient.value = prefs.getBoolean(KEY_SHOW_CUSTOM_HEADER_MONET_GRADIENT, false)
+        _customHeaderMonetGradientHeight.value = prefs.getFloat(KEY_CUSTOM_HEADER_MONET_GRADIENT_HEIGHT, 85f)
+        _showMonetSurfaceBackground.value = prefs.getBoolean(KEY_SHOW_MONET_SURFACE_BACKGROUND, false)
+        _monetSurfaceTransparency.value = prefs.getFloat(KEY_MONET_SURFACE_TRANSPARENCY, 0.0f).coerceIn(0f, 0.95f)
+        val savedGlassModeRaw = getSafeString(prefs, KEY_GLASS_BACKDROP_MODE, null)
+        val resolvedGlassMode = if (savedGlassModeRaw != null) {
+            GlassBackdropMode.fromId(savedGlassModeRaw)
+        } else {
+            val legacyBlur = prefs.getBoolean(KEY_ENABLE_CONTAINER_BLUR, false)
+            val legacyRefraction = prefs.getBoolean(KEY_ENABLE_GLASS_REFRACTION, false)
+            when {
+                !legacyBlur -> GlassBackdropMode.OFF
+                legacyRefraction -> GlassBackdropMode.LIQUID
+                else -> GlassBackdropMode.FROSTED
+            }
+        }
+        _glassBackdropMode.value = resolvedGlassMode
+        _enableContainerBlur.value = resolvedGlassMode != GlassBackdropMode.OFF
+        _enableGlassRefraction.value = resolvedGlassMode == GlassBackdropMode.LIQUID
+        val activeRefStyle = RefractionStyle.fromId(getSafeString(prefs, KEY_REFRACTION_STYLE, RefractionStyle.LIQUID.id))
+        _refractionStyle.value = activeRefStyle
+        val legacySens = prefs.getFloat(KEY_GLASS_REFRACTION_SENSITIVITY, RefractionStyle.LIQUID.defaultSensitivity).coerceIn(0.1f, 1.0f)
+        val loadedSensitivities = RefractionStyle.entries.associateWith { st ->
+            val fallback = if (st == RefractionStyle.LIQUID) legacySens else st.defaultSensitivity
+            prefs.getFloat(refractionSensitivityKey(st), fallback).coerceIn(0.1f, 1.0f)
+        }
+        val loadedScales = RefractionStyle.entries.associateWith { st ->
+            prefs.getFloat(refractionScaleKey(st), st.defaultScale).coerceIn(0.1f, 1.0f)
+        }
+        val loadedDispersions = RefractionStyle.entries.associateWith { st ->
+            prefs.getFloat(refractionDispersionKey(st), st.defaultDispersion).coerceIn(0.0f, 1.0f)
+        }
+        val loadedCustomParams = RefractionStyle.entries.associateWith { st ->
+            prefs.getFloat(refractionCustomParamKey(st), st.defaultCustomParam).coerceIn(0.0f, 1.0f)
+        }
+        _refractionStyleSensitivities.value = loadedSensitivities
+        _refractionStyleScales.value = loadedScales
+        _refractionStyleDispersions.value = loadedDispersions
+        _refractionStyleCustomParams.value = loadedCustomParams
+        _glassRefractionSensitivity.value = loadedSensitivities[activeRefStyle] ?: legacySens
+        _glassRefractionScale.value = loadedScales[activeRefStyle] ?: activeRefStyle.defaultScale
+        _glassRefractionDispersion.value = loadedDispersions[activeRefStyle] ?: activeRefStyle.defaultDispersion
+        _glassRefractionCustomParam.value = loadedCustomParams[activeRefStyle] ?: activeRefStyle.defaultCustomParam
+        _diamondCrossedCut.value = prefs.getBoolean(KEY_DIAMOND_CROSSED_CUT, false)
+        _dynamicRefraction.value = prefs.getBoolean(KEY_DYNAMIC_REFRACTION, false)
+        _showHeaderComplications.value = prefs.getBoolean(KEY_SHOW_HEADER_COMPLICATIONS, true)
+        _complicationSublinePlacement.value = com.example.model.ComplicationSublinePlacement.fromId(
+            prefs.getString(KEY_COMPLICATION_SUBLINE_PLACEMENT, com.example.model.ComplicationSublinePlacement.INSIDE_RING.id)
+        )
+        _collapseExpandOptions.value = prefs.getBoolean(KEY_COLLAPSE_EXPAND_OPTIONS, false)
+        _collapseExpandSubheaders.value = prefs.getBoolean(KEY_COLLAPSE_EXPAND_SUBHEADERS, false)
+        _surfaceBgColorTertiary.value = prefs.getBoolean(KEY_ELEM_SURFACE_BG_TERTIARY, false)
+        _panelContainerColorTertiary.value = prefs.getBoolean(KEY_ELEM_PANEL_CONTAINER_TERTIARY, false)
+        _notifContainerColorTertiary.value = prefs.getBoolean(KEY_ELEM_NOTIF_CONTAINER_TERTIARY, false)
+        _headerGradientColorTertiary.value = prefs.getBoolean(KEY_ELEM_HEADER_GRADIENT_TERTIARY, false)
+        _qsTilesColorTertiary.value = prefs.getBoolean(KEY_ELEM_QS_TILES_TERTIARY, false)
+        _inactiveTilesColorTertiary.value = prefs.getBoolean(KEY_ELEM_INACTIVE_TILES_TERTIARY, false)
+        _inactiveTilesColorPrimary.value = prefs.getBoolean(KEY_ELEM_INACTIVE_TILES_PRIMARY, false)
+        _slidersColorTertiary.value = prefs.getBoolean(KEY_ELEM_SLIDERS_TERTIARY, false)
+        _miscElementsColorTertiary.value = prefs.getBoolean(KEY_ELEM_MISC_ELEMENTS_TERTIARY, false)
+
+        _surfaceBgHue.value = prefs.getFloat(KEY_ELEM_SURFACE_BG_HUE, 0f)
+        _surfaceBgSat.value = prefs.getFloat(KEY_ELEM_SURFACE_BG_SAT, 1f)
+        _surfaceBgVal.value = prefs.getFloat(KEY_ELEM_SURFACE_BG_VAL, 1f)
+
+        _panelContainerHue.value = prefs.getFloat(KEY_ELEM_PANEL_CONTAINER_HUE, 0f)
+        _panelContainerSat.value = prefs.getFloat(KEY_ELEM_PANEL_CONTAINER_SAT, 1f)
+        _panelContainerVal.value = prefs.getFloat(KEY_ELEM_PANEL_CONTAINER_VAL, 1f)
+
+        _headerGradientHue.value = prefs.getFloat(KEY_ELEM_HEADER_GRADIENT_HUE, 0f)
+        _headerGradientSat.value = prefs.getFloat(KEY_ELEM_HEADER_GRADIENT_SAT, 1f)
+        _headerGradientVal.value = prefs.getFloat(KEY_ELEM_HEADER_GRADIENT_VAL, 1f)
+
+        _qsTilesHue.value = prefs.getFloat(KEY_ELEM_QS_TILES_HUE, 0f)
+        _qsTilesSat.value = prefs.getFloat(KEY_ELEM_QS_TILES_SAT, 1f)
+        _qsTilesVal.value = prefs.getFloat(KEY_ELEM_QS_TILES_VAL, 1f)
+
+        _inactiveTilesHue.value = prefs.getFloat(KEY_ELEM_INACTIVE_TILES_HUE, 0f)
+        _inactiveTilesSat.value = prefs.getFloat(KEY_ELEM_INACTIVE_TILES_SAT, 1f)
+        _inactiveTilesVal.value = prefs.getFloat(KEY_ELEM_INACTIVE_TILES_VAL, 1f)
+
+        _slidersHue.value = prefs.getFloat(KEY_ELEM_SLIDERS_HUE, 0f)
+        _slidersSat.value = prefs.getFloat(KEY_ELEM_SLIDERS_SAT, 1f)
+        _slidersVal.value = prefs.getFloat(KEY_ELEM_SLIDERS_VAL, 1f)
+
+        _miscElementsHue.value = prefs.getFloat(KEY_ELEM_MISC_ELEMENTS_HUE, 0f)
+        _miscElementsSat.value = prefs.getFloat(KEY_ELEM_MISC_ELEMENTS_SAT, 1f)
+        _miscElementsVal.value = prefs.getFloat(KEY_ELEM_MISC_ELEMENTS_VAL, 1f)
+
+        // Initialize Light & Dark mode settings
+        val defSurfaceBgTertiary = _surfaceBgColorTertiary.value
+        _surfaceBgColorTertiaryLight.value = prefs.getBoolean(KEY_ELEM_SURFACE_BG_TERTIARY_LIGHT, defSurfaceBgTertiary)
+        _surfaceBgColorTertiaryDark.value = prefs.getBoolean(KEY_ELEM_SURFACE_BG_TERTIARY_DARK, defSurfaceBgTertiary)
+
+        val defPanelContainerTertiary = _panelContainerColorTertiary.value
+        _panelContainerColorTertiaryLight.value = prefs.getBoolean(KEY_ELEM_PANEL_CONTAINER_TERTIARY_LIGHT, defPanelContainerTertiary)
+        _panelContainerColorTertiaryDark.value = prefs.getBoolean(KEY_ELEM_PANEL_CONTAINER_TERTIARY_DARK, defPanelContainerTertiary)
+
+        val defHeaderGradientTertiary = _headerGradientColorTertiary.value
+        _headerGradientColorTertiaryLight.value = prefs.getBoolean(KEY_ELEM_HEADER_GRADIENT_TERTIARY_LIGHT, defHeaderGradientTertiary)
+        _headerGradientColorTertiaryDark.value = prefs.getBoolean(KEY_ELEM_HEADER_GRADIENT_TERTIARY_DARK, defHeaderGradientTertiary)
+
+        val defQsTilesTertiary = _qsTilesColorTertiary.value
+        _qsTilesColorTertiaryLight.value = prefs.getBoolean(KEY_ELEM_QS_TILES_TERTIARY_LIGHT, defQsTilesTertiary)
+        _qsTilesColorTertiaryDark.value = prefs.getBoolean(KEY_ELEM_QS_TILES_TERTIARY_DARK, defQsTilesTertiary)
+
+        val defInactiveTilesTertiary = _inactiveTilesColorTertiary.value
+        _inactiveTilesColorTertiaryLight.value = prefs.getBoolean(KEY_ELEM_INACTIVE_TILES_TERTIARY_LIGHT, defInactiveTilesTertiary)
+        _inactiveTilesColorTertiaryDark.value = prefs.getBoolean(KEY_ELEM_INACTIVE_TILES_TERTIARY_DARK, defInactiveTilesTertiary)
+
+        val defInactiveTilesPrimary = _inactiveTilesColorPrimary.value
+        _inactiveTilesColorPrimaryLight.value = prefs.getBoolean(KEY_ELEM_INACTIVE_TILES_PRIMARY_LIGHT, defInactiveTilesPrimary)
+        _inactiveTilesColorPrimaryDark.value = prefs.getBoolean(KEY_ELEM_INACTIVE_TILES_PRIMARY_DARK, defInactiveTilesPrimary)
+
+        val defSlidersTertiary = _slidersColorTertiary.value
+        _slidersColorTertiaryLight.value = prefs.getBoolean(KEY_ELEM_SLIDERS_TERTIARY_LIGHT, defSlidersTertiary)
+        _slidersColorTertiaryDark.value = prefs.getBoolean(KEY_ELEM_SLIDERS_TERTIARY_DARK, defSlidersTertiary)
+
+        val defMiscElementsTertiary = _miscElementsColorTertiary.value
+        _miscElementsColorTertiaryLight.value = prefs.getBoolean(KEY_ELEM_MISC_ELEMENTS_TERTIARY_LIGHT, defMiscElementsTertiary)
+        _miscElementsColorTertiaryDark.value = prefs.getBoolean(KEY_ELEM_MISC_ELEMENTS_TERTIARY_DARK, defMiscElementsTertiary)
+
+        val defClearAllTertiary = _clearAllColorTertiary.value
+        _clearAllColorTertiaryLight.value = prefs.getBoolean(KEY_ELEM_CLEAR_ALL_TERTIARY_LIGHT, defClearAllTertiary)
+        _clearAllColorTertiaryDark.value = prefs.getBoolean(KEY_ELEM_CLEAR_ALL_TERTIARY_DARK, defClearAllTertiary)
+
+        val defSurfaceBgHue = _surfaceBgHue.value
+        val defSurfaceBgSat = _surfaceBgSat.value
+        val defSurfaceBgVal = _surfaceBgVal.value
+        _surfaceBgHueLight.value = prefs.getFloat(KEY_ELEM_SURFACE_BG_HUE_LIGHT, defSurfaceBgHue)
+        _surfaceBgSatLight.value = prefs.getFloat(KEY_ELEM_SURFACE_BG_SAT_LIGHT, defSurfaceBgSat)
+        _surfaceBgValLight.value = prefs.getFloat(KEY_ELEM_SURFACE_BG_VAL_LIGHT, defSurfaceBgVal)
+        _surfaceBgHueDark.value = prefs.getFloat(KEY_ELEM_SURFACE_BG_HUE_DARK, defSurfaceBgHue)
+        _surfaceBgSatDark.value = prefs.getFloat(KEY_ELEM_SURFACE_BG_SAT_DARK, defSurfaceBgSat)
+        _surfaceBgValDark.value = prefs.getFloat(KEY_ELEM_SURFACE_BG_VAL_DARK, defSurfaceBgVal)
+
+        val defPanelContainerHue = _panelContainerHue.value
+        val defPanelContainerSat = _panelContainerSat.value
+        val defPanelContainerVal = _panelContainerVal.value
+        _panelContainerHueLight.value = prefs.getFloat(KEY_ELEM_PANEL_CONTAINER_HUE_LIGHT, defPanelContainerHue)
+        _panelContainerSatLight.value = prefs.getFloat(KEY_ELEM_PANEL_CONTAINER_SAT_LIGHT, defPanelContainerSat)
+        _panelContainerValLight.value = prefs.getFloat(KEY_ELEM_PANEL_CONTAINER_VAL_LIGHT, defPanelContainerVal)
+        _panelContainerHueDark.value = prefs.getFloat(KEY_ELEM_PANEL_CONTAINER_HUE_DARK, defPanelContainerHue)
+        _panelContainerSatDark.value = prefs.getFloat(KEY_ELEM_PANEL_CONTAINER_SAT_DARK, defPanelContainerSat)
+        _panelContainerValDark.value = prefs.getFloat(KEY_ELEM_PANEL_CONTAINER_VAL_DARK, defPanelContainerVal)
+
+        val defHeaderGradientHue = _headerGradientHue.value
+        val defHeaderGradientSat = _headerGradientSat.value
+        val defHeaderGradientVal = _headerGradientVal.value
+        _headerGradientHueLight.value = prefs.getFloat(KEY_ELEM_HEADER_GRADIENT_HUE_LIGHT, defHeaderGradientHue)
+        _headerGradientSatLight.value = prefs.getFloat(KEY_ELEM_HEADER_GRADIENT_SAT_LIGHT, defHeaderGradientSat)
+        _headerGradientValLight.value = prefs.getFloat(KEY_ELEM_HEADER_GRADIENT_VAL_LIGHT, defHeaderGradientVal)
+        _headerGradientHueDark.value = prefs.getFloat(KEY_ELEM_HEADER_GRADIENT_HUE_DARK, defHeaderGradientHue)
+        _headerGradientSatDark.value = prefs.getFloat(KEY_ELEM_HEADER_GRADIENT_SAT_DARK, defHeaderGradientSat)
+        _headerGradientValDark.value = prefs.getFloat(KEY_ELEM_HEADER_GRADIENT_VAL_DARK, defHeaderGradientVal)
+
+        val defQsTilesHue = _qsTilesHue.value
+        val defQsTilesSat = _qsTilesSat.value
+        val defQsTilesVal = _qsTilesVal.value
+        _qsTilesHueLight.value = prefs.getFloat(KEY_ELEM_QS_TILES_HUE_LIGHT, defQsTilesHue)
+        _qsTilesSatLight.value = prefs.getFloat(KEY_ELEM_QS_TILES_SAT_LIGHT, defQsTilesSat)
+        _qsTilesValLight.value = prefs.getFloat(KEY_ELEM_QS_TILES_VAL_LIGHT, defQsTilesVal)
+        _qsTilesHueDark.value = prefs.getFloat(KEY_ELEM_QS_TILES_HUE_DARK, defQsTilesHue)
+        _qsTilesSatDark.value = prefs.getFloat(KEY_ELEM_QS_TILES_SAT_DARK, defQsTilesSat)
+        _qsTilesValDark.value = prefs.getFloat(KEY_ELEM_QS_TILES_VAL_DARK, defQsTilesVal)
+
+        val defInactiveTilesHue = _inactiveTilesHue.value
+        val defInactiveTilesSat = _inactiveTilesSat.value
+        val defInactiveTilesVal = _inactiveTilesVal.value
+        _inactiveTilesHueLight.value = prefs.getFloat(KEY_ELEM_INACTIVE_TILES_HUE_LIGHT, defInactiveTilesHue)
+        _inactiveTilesSatLight.value = prefs.getFloat(KEY_ELEM_INACTIVE_TILES_SAT_LIGHT, defInactiveTilesSat)
+        _inactiveTilesValLight.value = prefs.getFloat(KEY_ELEM_INACTIVE_TILES_VAL_LIGHT, defInactiveTilesVal)
+        _inactiveTilesHueDark.value = prefs.getFloat(KEY_ELEM_INACTIVE_TILES_HUE_DARK, defInactiveTilesHue)
+        _inactiveTilesSatDark.value = prefs.getFloat(KEY_ELEM_INACTIVE_TILES_SAT_DARK, defInactiveTilesSat)
+        _inactiveTilesValDark.value = prefs.getFloat(KEY_ELEM_INACTIVE_TILES_VAL_DARK, defInactiveTilesVal)
+
+        val defSlidersHue = _slidersHue.value
+        val defSlidersSat = _slidersSat.value
+        val defSlidersVal = _slidersVal.value
+        _slidersHueLight.value = prefs.getFloat(KEY_ELEM_SLIDERS_HUE_LIGHT, defSlidersHue)
+        _slidersSatLight.value = prefs.getFloat(KEY_ELEM_SLIDERS_SAT_LIGHT, defSlidersSat)
+        _slidersValLight.value = prefs.getFloat(KEY_ELEM_SLIDERS_VAL_LIGHT, defSlidersVal)
+        _slidersHueDark.value = prefs.getFloat(KEY_ELEM_SLIDERS_HUE_DARK, defSlidersHue)
+        _slidersSatDark.value = prefs.getFloat(KEY_ELEM_SLIDERS_SAT_DARK, defSlidersSat)
+        _slidersValDark.value = prefs.getFloat(KEY_ELEM_SLIDERS_VAL_DARK, defSlidersVal)
+
+        val defMiscElementsHue = _miscElementsHue.value
+        val defMiscElementsSat = _miscElementsSat.value
+        val defMiscElementsVal = _miscElementsVal.value
+        _miscElementsHueLight.value = prefs.getFloat(KEY_ELEM_MISC_ELEMENTS_HUE_LIGHT, defMiscElementsHue)
+        _miscElementsSatLight.value = prefs.getFloat(KEY_ELEM_MISC_ELEMENTS_SAT_LIGHT, defMiscElementsSat)
+        _miscElementsValLight.value = prefs.getFloat(KEY_ELEM_MISC_ELEMENTS_VAL_LIGHT, defMiscElementsVal)
+        _miscElementsHueDark.value = prefs.getFloat(KEY_ELEM_MISC_ELEMENTS_HUE_DARK, defMiscElementsHue)
+        _miscElementsSatDark.value = prefs.getFloat(KEY_ELEM_MISC_ELEMENTS_SAT_DARK, defMiscElementsSat)
+        _miscElementsValDark.value = prefs.getFloat(KEY_ELEM_MISC_ELEMENTS_VAL_DARK, defMiscElementsVal)
+
+        val defClearAllHue = _clearAllHue.value
+        val defClearAllSat = _clearAllSat.value
+        val defClearAllVal = _clearAllVal.value
+        _clearAllHueLight.value = prefs.getFloat(KEY_ELEM_CLEAR_ALL_HUE_LIGHT, defClearAllHue)
+        _clearAllSatLight.value = prefs.getFloat(KEY_ELEM_CLEAR_ALL_SAT_LIGHT, defClearAllSat)
+        _clearAllValLight.value = prefs.getFloat(KEY_ELEM_CLEAR_ALL_VAL_LIGHT, defClearAllVal)
+        _clearAllHueDark.value = prefs.getFloat(KEY_ELEM_CLEAR_ALL_HUE_DARK, defClearAllHue)
+        _clearAllSatDark.value = prefs.getFloat(KEY_ELEM_CLEAR_ALL_SAT_DARK, defClearAllSat)
+        _clearAllValDark.value = prefs.getFloat(KEY_ELEM_CLEAR_ALL_VAL_DARK, defClearAllVal)
+
+        _surfaceBgUseCustomLight.value = prefs.getBoolean(KEY_ELEM_SURFACE_BG_USE_CUSTOM_LIGHT, false)
+        _surfaceBgUseCustomDark.value = prefs.getBoolean(KEY_ELEM_SURFACE_BG_USE_CUSTOM_DARK, false)
+        _surfaceBgCustomColorLight.value = prefs.getInt(KEY_ELEM_SURFACE_BG_CUSTOM_COLOR_LIGHT, 0xFFECECEC.toInt())
+        _surfaceBgCustomColorDark.value = prefs.getInt(KEY_ELEM_SURFACE_BG_CUSTOM_COLOR_DARK, 0xFF121212.toInt())
+
+        _panelContainerUseCustomLight.value = prefs.getBoolean(KEY_ELEM_PANEL_CONTAINER_USE_CUSTOM_LIGHT, false)
+        _panelContainerUseCustomDark.value = prefs.getBoolean(KEY_ELEM_PANEL_CONTAINER_USE_CUSTOM_DARK, false)
+        _panelContainerCustomColorLight.value = prefs.getInt(KEY_ELEM_PANEL_CONTAINER_CUSTOM_COLOR_LIGHT, 0xFF673AB7.toInt())
+        _panelContainerCustomColorDark.value = prefs.getInt(KEY_ELEM_PANEL_CONTAINER_CUSTOM_COLOR_DARK, 0xFF673AB7.toInt())
+
+        _headerGradientUseCustomLight.value = prefs.getBoolean(KEY_ELEM_HEADER_GRADIENT_USE_CUSTOM_LIGHT, false)
+        _headerGradientUseCustomDark.value = prefs.getBoolean(KEY_ELEM_HEADER_GRADIENT_USE_CUSTOM_DARK, false)
+        _headerGradientCustomColorLight.value = prefs.getInt(KEY_ELEM_HEADER_GRADIENT_CUSTOM_COLOR_LIGHT, 0xFF673AB7.toInt())
+        _headerGradientCustomColorDark.value = prefs.getInt(KEY_ELEM_HEADER_GRADIENT_CUSTOM_COLOR_DARK, 0xFF673AB7.toInt())
+
+        _qsTilesUseCustomLight.value = prefs.getBoolean(KEY_ELEM_QS_TILES_USE_CUSTOM_LIGHT, false)
+        _qsTilesUseCustomDark.value = prefs.getBoolean(KEY_ELEM_QS_TILES_USE_CUSTOM_DARK, false)
+        _qsTilesCustomColorLight.value = prefs.getInt(KEY_ELEM_QS_TILES_CUSTOM_COLOR_LIGHT, 0xFF673AB7.toInt())
+        _qsTilesCustomColorDark.value = prefs.getInt(KEY_ELEM_QS_TILES_CUSTOM_COLOR_DARK, 0xFF673AB7.toInt())
+
+        _inactiveTilesUseCustomLight.value = prefs.getBoolean(KEY_ELEM_INACTIVE_TILES_USE_CUSTOM_LIGHT, false)
+        _inactiveTilesUseCustomDark.value = prefs.getBoolean(KEY_ELEM_INACTIVE_TILES_USE_CUSTOM_DARK, false)
+        _inactiveTilesCustomColorLight.value = prefs.getInt(KEY_ELEM_INACTIVE_TILES_CUSTOM_COLOR_LIGHT, 0xFFE0E0E0.toInt())
+        _inactiveTilesCustomColorDark.value = prefs.getInt(KEY_ELEM_INACTIVE_TILES_CUSTOM_COLOR_DARK, 0xFF404040.toInt())
+
+        _slidersUseCustomLight.value = prefs.getBoolean(KEY_ELEM_SLIDERS_USE_CUSTOM_LIGHT, false)
+        _slidersUseCustomDark.value = prefs.getBoolean(KEY_ELEM_SLIDERS_USE_CUSTOM_DARK, false)
+        _slidersCustomColorLight.value = prefs.getInt(KEY_ELEM_SLIDERS_CUSTOM_COLOR_LIGHT, 0xFF673AB7.toInt())
+        _slidersCustomColorDark.value = prefs.getInt(KEY_ELEM_SLIDERS_CUSTOM_COLOR_DARK, 0xFF673AB7.toInt())
+
+        _miscElementsUseCustomLight.value = prefs.getBoolean(KEY_ELEM_MISC_ELEMENTS_USE_CUSTOM_LIGHT, false)
+        _miscElementsUseCustomDark.value = prefs.getBoolean(KEY_ELEM_MISC_ELEMENTS_USE_CUSTOM_DARK, false)
+        _miscElementsCustomColorLight.value = prefs.getInt(KEY_ELEM_MISC_ELEMENTS_CUSTOM_COLOR_LIGHT, 0xFF673AB7.toInt())
+        _miscElementsCustomColorDark.value = prefs.getInt(KEY_ELEM_MISC_ELEMENTS_CUSTOM_COLOR_DARK, 0xFF673AB7.toInt())
+
+        _clearAllUseCustomLight.value = prefs.getBoolean(KEY_ELEM_CLEAR_ALL_USE_CUSTOM_LIGHT, false)
+        _clearAllUseCustomDark.value = prefs.getBoolean(KEY_ELEM_CLEAR_ALL_USE_CUSTOM_DARK, false)
+        _clearAllCustomColorLight.value = prefs.getInt(KEY_ELEM_CLEAR_ALL_CUSTOM_COLOR_LIGHT, 0xFF673AB7.toInt())
+        _clearAllCustomColorDark.value = prefs.getInt(KEY_ELEM_CLEAR_ALL_CUSTOM_COLOR_DARK, 0xFF673AB7.toInt())
+
+        _surfaceBgColorModeLight.value = prefs.getString(KEY_ELEM_SURFACE_BG_MODE_LIGHT, null)?.let {
+            ComplicationArcMonetMode.fromId(it)
+        } ?: if (_surfaceBgColorTertiaryLight.value) ComplicationArcMonetMode.TERTIARY else ComplicationArcMonetMode.DEFAULT
+        _surfaceBgColorModeDark.value = prefs.getString(KEY_ELEM_SURFACE_BG_MODE_DARK, null)?.let {
+            ComplicationArcMonetMode.fromId(it)
+        } ?: if (_surfaceBgColorTertiaryDark.value) ComplicationArcMonetMode.TERTIARY else ComplicationArcMonetMode.DEFAULT
+
+        _panelContainerColorModeLight.value = prefs.getString(KEY_ELEM_PANEL_CONTAINER_MODE_LIGHT, null)?.let {
+            ComplicationArcMonetMode.fromId(it)
+        } ?: if (_panelContainerColorTertiaryLight.value) ComplicationArcMonetMode.TERTIARY else ComplicationArcMonetMode.DEFAULT
+        _panelContainerColorModeDark.value = prefs.getString(KEY_ELEM_PANEL_CONTAINER_MODE_DARK, null)?.let {
+            ComplicationArcMonetMode.fromId(it)
+        } ?: if (_panelContainerColorTertiaryDark.value) ComplicationArcMonetMode.TERTIARY else ComplicationArcMonetMode.DEFAULT
+
+        _headerGradientColorModeLight.value = prefs.getString(KEY_ELEM_HEADER_GRADIENT_MODE_LIGHT, null)?.let {
+            ComplicationArcMonetMode.fromId(it)
+        } ?: if (_headerGradientColorTertiaryLight.value) ComplicationArcMonetMode.TERTIARY else ComplicationArcMonetMode.PRIMARY
+        _headerGradientColorModeDark.value = prefs.getString(KEY_ELEM_HEADER_GRADIENT_MODE_DARK, null)?.let {
+            ComplicationArcMonetMode.fromId(it)
+        } ?: if (_headerGradientColorTertiaryDark.value) ComplicationArcMonetMode.TERTIARY else ComplicationArcMonetMode.PRIMARY
+
+        _qsTilesColorModeLight.value = prefs.getString(KEY_ELEM_QS_TILES_MODE_LIGHT, null)?.let {
+            ComplicationArcMonetMode.fromId(it)
+        } ?: if (_qsTilesColorTertiaryLight.value) ComplicationArcMonetMode.TERTIARY else ComplicationArcMonetMode.PRIMARY
+        _qsTilesColorModeDark.value = prefs.getString(KEY_ELEM_QS_TILES_MODE_DARK, null)?.let {
+            ComplicationArcMonetMode.fromId(it)
+        } ?: if (_qsTilesColorTertiaryDark.value) ComplicationArcMonetMode.TERTIARY else ComplicationArcMonetMode.PRIMARY
+
+        _inactiveTilesColorModeLight.value = prefs.getString(KEY_ELEM_INACTIVE_TILES_MODE_LIGHT, null)?.let {
+            ComplicationArcMonetMode.fromId(it)
+        } ?: when {
+            _inactiveTilesColorTertiaryLight.value -> ComplicationArcMonetMode.TERTIARY
+            _inactiveTilesColorPrimaryLight.value -> ComplicationArcMonetMode.PRIMARY
+            else -> ComplicationArcMonetMode.DEFAULT
+        }
+        _inactiveTilesColorModeDark.value = prefs.getString(KEY_ELEM_INACTIVE_TILES_MODE_DARK, null)?.let {
+            ComplicationArcMonetMode.fromId(it)
+        } ?: when {
+            _inactiveTilesColorTertiaryDark.value -> ComplicationArcMonetMode.TERTIARY
+            _inactiveTilesColorPrimaryDark.value -> ComplicationArcMonetMode.PRIMARY
+            else -> ComplicationArcMonetMode.DEFAULT
+        }
+
+        _slidersColorModeLight.value = prefs.getString(KEY_ELEM_SLIDERS_MODE_LIGHT, null)?.let {
+            ComplicationArcMonetMode.fromId(it)
+        } ?: if (_slidersColorTertiaryLight.value) ComplicationArcMonetMode.TERTIARY else ComplicationArcMonetMode.PRIMARY
+        _slidersColorModeDark.value = prefs.getString(KEY_ELEM_SLIDERS_MODE_DARK, null)?.let {
+            ComplicationArcMonetMode.fromId(it)
+        } ?: if (_slidersColorTertiaryDark.value) ComplicationArcMonetMode.TERTIARY else ComplicationArcMonetMode.PRIMARY
+
+        _miscElementsColorModeLight.value = prefs.getString(KEY_ELEM_MISC_ELEMENTS_MODE_LIGHT, null)?.let {
+            ComplicationArcMonetMode.fromId(it)
+        } ?: if (_miscElementsColorTertiaryLight.value) ComplicationArcMonetMode.TERTIARY else ComplicationArcMonetMode.PRIMARY
+        _miscElementsColorModeDark.value = prefs.getString(KEY_ELEM_MISC_ELEMENTS_MODE_DARK, null)?.let {
+            ComplicationArcMonetMode.fromId(it)
+        } ?: if (_miscElementsColorTertiaryDark.value) ComplicationArcMonetMode.TERTIARY else ComplicationArcMonetMode.PRIMARY
+
+        _clearAllColorModeLight.value = prefs.getString(KEY_ELEM_CLEAR_ALL_MODE_LIGHT, null)?.let {
+            ComplicationArcMonetMode.fromId(it)
+        } ?: if (_clearAllColorTertiaryLight.value) ComplicationArcMonetMode.TERTIARY else ComplicationArcMonetMode.PRIMARY
+        _clearAllColorModeDark.value = prefs.getString(KEY_ELEM_CLEAR_ALL_MODE_DARK, null)?.let {
+            ComplicationArcMonetMode.fromId(it)
+        } ?: if (_clearAllColorTertiaryDark.value) ComplicationArcMonetMode.TERTIARY else ComplicationArcMonetMode.PRIMARY
+
+        _activeCompArcModeLight.value = ComplicationArcMonetMode.fromId(
+            prefs.getString(KEY_ELEM_ACTIVE_COMP_ARC_MODE_LIGHT, ComplicationArcMonetMode.DEFAULT.id)
+        )
+        _activeCompArcModeDark.value = ComplicationArcMonetMode.fromId(
+            prefs.getString(KEY_ELEM_ACTIVE_COMP_ARC_MODE_DARK, ComplicationArcMonetMode.DEFAULT.id)
+        )
+        _activeCompArcHueLight.value = prefs.getFloat(KEY_ELEM_ACTIVE_COMP_ARC_HUE_LIGHT, 0f)
+        _activeCompArcSatLight.value = prefs.getFloat(KEY_ELEM_ACTIVE_COMP_ARC_SAT_LIGHT, 1f)
+        _activeCompArcValLight.value = prefs.getFloat(KEY_ELEM_ACTIVE_COMP_ARC_VAL_LIGHT, 1f)
+        _activeCompArcHueDark.value = prefs.getFloat(KEY_ELEM_ACTIVE_COMP_ARC_HUE_DARK, 0f)
+        _activeCompArcSatDark.value = prefs.getFloat(KEY_ELEM_ACTIVE_COMP_ARC_SAT_DARK, 1f)
+        _activeCompArcValDark.value = prefs.getFloat(KEY_ELEM_ACTIVE_COMP_ARC_VAL_DARK, 1f)
+        _activeCompArcUseCustomLight.value = prefs.getBoolean(KEY_ELEM_ACTIVE_COMP_ARC_USE_CUSTOM_LIGHT, false)
+        _activeCompArcUseCustomDark.value = prefs.getBoolean(KEY_ELEM_ACTIVE_COMP_ARC_USE_CUSTOM_DARK, false)
+        _activeCompArcCustomColorLight.value = prefs.getInt(KEY_ELEM_ACTIVE_COMP_ARC_CUSTOM_COLOR_LIGHT, 0xFFFFFFFF.toInt())
+        _activeCompArcCustomColorDark.value = prefs.getInt(KEY_ELEM_ACTIVE_COMP_ARC_CUSTOM_COLOR_DARK, 0xFFFFFFFF.toInt())
+
+        _inactiveCompArcModeLight.value = ComplicationArcMonetMode.fromId(
+            prefs.getString(KEY_ELEM_INACTIVE_COMP_ARC_MODE_LIGHT, ComplicationArcMonetMode.DEFAULT.id)
+        )
+        _inactiveCompArcModeDark.value = ComplicationArcMonetMode.fromId(
+            prefs.getString(KEY_ELEM_INACTIVE_COMP_ARC_MODE_DARK, ComplicationArcMonetMode.DEFAULT.id)
+        )
+        _inactiveCompArcHueLight.value = prefs.getFloat(KEY_ELEM_INACTIVE_COMP_ARC_HUE_LIGHT, 0f)
+        _inactiveCompArcSatLight.value = prefs.getFloat(KEY_ELEM_INACTIVE_COMP_ARC_SAT_LIGHT, 1f)
+        _inactiveCompArcValLight.value = prefs.getFloat(KEY_ELEM_INACTIVE_COMP_ARC_VAL_LIGHT, 1f)
+        _inactiveCompArcHueDark.value = prefs.getFloat(KEY_ELEM_INACTIVE_COMP_ARC_HUE_DARK, 0f)
+        _inactiveCompArcSatDark.value = prefs.getFloat(KEY_ELEM_INACTIVE_COMP_ARC_SAT_DARK, 1f)
+        _inactiveCompArcValDark.value = prefs.getFloat(KEY_ELEM_INACTIVE_COMP_ARC_VAL_DARK, 1f)
+        _inactiveCompArcUseCustomLight.value = prefs.getBoolean(KEY_ELEM_INACTIVE_COMP_ARC_USE_CUSTOM_LIGHT, false)
+        _inactiveCompArcUseCustomDark.value = prefs.getBoolean(KEY_ELEM_INACTIVE_COMP_ARC_USE_CUSTOM_DARK, false)
+        _inactiveCompArcCustomColorLight.value = prefs.getInt(KEY_ELEM_INACTIVE_COMP_ARC_CUSTOM_COLOR_LIGHT, 0xFF673AB7.toInt())
+        _inactiveCompArcCustomColorDark.value = prefs.getInt(KEY_ELEM_INACTIVE_COMP_ARC_CUSTOM_COLOR_DARK, 0xFF4EE3D0.toInt())
+
+        _compArcTrackModeLight.value = ComplicationArcMonetMode.fromId(
+            prefs.getString(KEY_ELEM_COMP_ARC_TRACK_MODE_LIGHT, ComplicationArcMonetMode.DEFAULT.id)
+        )
+        _compArcTrackModeDark.value = ComplicationArcMonetMode.fromId(
+            prefs.getString(KEY_ELEM_COMP_ARC_TRACK_MODE_DARK, ComplicationArcMonetMode.DEFAULT.id)
+        )
+        _compArcTrackHueLight.value = prefs.getFloat(KEY_ELEM_COMP_ARC_TRACK_HUE_LIGHT, 0f)
+        _compArcTrackSatLight.value = prefs.getFloat(KEY_ELEM_COMP_ARC_TRACK_SAT_LIGHT, 1f)
+        _compArcTrackValLight.value = prefs.getFloat(KEY_ELEM_COMP_ARC_TRACK_VAL_LIGHT, 1f)
+        _compArcTrackHueDark.value = prefs.getFloat(KEY_ELEM_COMP_ARC_TRACK_HUE_DARK, 0f)
+        _compArcTrackSatDark.value = prefs.getFloat(KEY_ELEM_COMP_ARC_TRACK_SAT_DARK, 1f)
+        _compArcTrackValDark.value = prefs.getFloat(KEY_ELEM_COMP_ARC_TRACK_VAL_DARK, 1f)
+        _compArcTrackUseCustomLight.value = prefs.getBoolean(KEY_ELEM_COMP_ARC_TRACK_USE_CUSTOM_LIGHT, false)
+        _compArcTrackUseCustomDark.value = prefs.getBoolean(KEY_ELEM_COMP_ARC_TRACK_USE_CUSTOM_DARK, false)
+        _compArcTrackCustomColorLight.value = prefs.getInt(KEY_ELEM_COMP_ARC_TRACK_CUSTOM_COLOR_LIGHT, 0xFFCBD5E1.toInt())
+        _compArcTrackCustomColorDark.value = prefs.getInt(KEY_ELEM_COMP_ARC_TRACK_CUSTOM_COLOR_DARK, 0xFF334155.toInt())
+
+        _disableMonetNotifText.value = prefs.getBoolean(KEY_DISABLE_MONET_NOTIF_TEXT, false)
+        _showQsTileGradient.value = prefs.getBoolean(KEY_SHOW_QS_TILE_GRADIENT, false)
+        _qsTileLabelFontSize.value = prefs.getFloat(KEY_QS_TILE_LABEL_FONT_SIZE, 12.0f)
+        _qsTileSubtitleFontSize.value = prefs.getFloat(KEY_QS_TILE_SUBTITLE_FONT_SIZE, 9.0f)
+        _hideDateInExpanded.value = prefs.getBoolean(KEY_HIDE_DATE_IN_EXPANDED, false)
+        _disableLabelsInExpanded.value = prefs.getBoolean(KEY_DISABLE_LABELS_IN_EXPANDED, false)
+        _pinnedFeatures.value = (prefs.getStringSet(KEY_PINNED_FEATURES, emptySet()) ?: emptySet()).toList()
+        _hiddenFeatures.value = (prefs.getStringSet(KEY_HIDDEN_FEATURES, emptySet()) ?: emptySet()).toList()
+        _wavyThickness.value = prefs.getFloat(KEY_WAVY_THICKNESS, 4.0f)
+        _wavyWobbliness.value = prefs.getFloat(KEY_WAVY_WOBBLINESS, 3.5f)
+        _wavyWavelength.value = prefs.getFloat(KEY_WAVY_WAVELENGTH, 26.0f)
+        _wavyThumbRadius.value = prefs.getFloat(KEY_WAVY_THUMB_RADIUS, 6.0f)
+        _wavySpeed.value = prefs.getInt(KEY_WAVY_SPEED, 1300)
+        _sliderInactiveTrackThickness.value = if (prefs.contains(KEY_SLIDER_INACTIVE_TRACK_THICKNESS)) {
+            prefs.getFloat(KEY_SLIDER_INACTIVE_TRACK_THICKNESS, 4.0f)
+        } else null
+        _sliderCornerRadius.value = prefs.getFloat(KEY_SLIDER_CORNER_RADIUS, 19.0f)
+        _sliderSyncAll.value = prefs.getBoolean(KEY_SLIDER_SYNC_ALL, true)
+        val savedBrightnessStyle = getSafeString(prefs, KEY_BRIGHTNESS_SLIDER_STYLE, null)
+        _brightnessSliderStyle.value = if (savedBrightnessStyle != null) ProgressBarStyle.fromId(savedBrightnessStyle) else resolvedStyle
+        val savedVolumeStyle = getSafeString(prefs, KEY_VOLUME_SLIDER_STYLE, null)
+        _volumeSliderStyle.value = if (savedVolumeStyle != null) ProgressBarStyle.fromId(savedVolumeStyle) else resolvedStyle
+        val savedMediaStyle = getSafeString(prefs, KEY_MEDIA_SLIDER_STYLE, null)
+        _mediaSliderStyle.value = if (savedMediaStyle != null) ProgressBarStyle.fromId(savedMediaStyle) else resolvedStyle
+
+        _a12InactiveTrackThickness.value = prefs.getFloat(KEY_A12_INACTIVE_THICKNESS, 38.0f)
+        _a12CornerRadius.value = prefs.getFloat(KEY_A12_CORNER_RADIUS, 19.0f)
+        _wavyInactiveTrackThickness.value = prefs.getFloat(KEY_WAVY_INACTIVE_THICKNESS, 4.0f)
+        _wavyCornerRadius.value = prefs.getFloat(KEY_WAVY_CORNER_RADIUS, 4.0f)
+        _straightThickness.value = prefs.getFloat(KEY_STRAIGHT_THICKNESS, 4.0f)
+        _straightInactiveTrackThickness.value = prefs.getFloat(KEY_STRAIGHT_INACTIVE_THICKNESS, 4.0f)
+        _straightCornerRadius.value = prefs.getFloat(KEY_STRAIGHT_CORNER_RADIUS, 4.0f)
+        _straightThumbRadius.value = prefs.getFloat(KEY_STRAIGHT_THUMB_RADIUS, 6.0f)
+        _m3TrackHeight.value = prefs.getFloat(KEY_M3_TRACK_HEIGHT, 16.0f)
+        _m3InactiveTrackHeight.value = prefs.getFloat(KEY_M3_INACTIVE_TRACK_HEIGHT, 16.0f)
+        _m3OuterCornerRadius.value = prefs.getFloat(KEY_M3_OUTER_CORNER_RADIUS, 8.0f)
+        _m3InnerCornerRadius.value = prefs.getFloat(KEY_M3_INNER_CORNER_RADIUS, 2.0f)
+        _m3ThumbWidth.value = prefs.getFloat(KEY_M3_THUMB_WIDTH, 4.0f)
+        _m3ThumbHeight.value = prefs.getFloat(KEY_M3_THUMB_HEIGHT, 34.0f)
+        _m3ThumbGap.value = prefs.getFloat(KEY_M3_THUMB_GAP, 4.0f)
+        _m3ShowStopIndicator.value = prefs.getBoolean(KEY_M3_SHOW_STOP_INDICATOR, true)
+        _panelGlobalCornerEnabled.value = prefs.getBoolean(KEY_PANEL_GLOBAL_CORNER_ENABLED, false)
+        _enableLegacyTileShapes.value = prefs.getBoolean(KEY_ENABLE_LEGACY_TILE_SHAPES, false)
+        _panelOuterCorner.value = prefs.getFloat(KEY_PANEL_OUTER_CORNER, 20.0f)
+        _panelInnerCorner.value = prefs.getFloat(KEY_PANEL_INNER_CORNER, 5.0f)
+        _qsBackgroundCorner.value = prefs.getFloat(KEY_QS_BACKGROUND_CORNER, 20.0f)
+        _qsBackgroundColor.value = if (prefs.contains(KEY_QS_BACKGROUND_COLOR)) prefs.getInt(KEY_QS_BACKGROUND_COLOR, 0) else null
+        _qsPanelBackgroundColor.value = if (prefs.contains(KEY_QS_PANEL_BACKGROUND_COLOR)) prefs.getInt(KEY_QS_PANEL_BACKGROUND_COLOR, 0) else null
+        _initialSetupCompleted.value = prefs.getBoolean(KEY_INITIAL_SETUP_COMPLETED, false)
+        val savedMode = getSafeString(prefs, KEY_PRIVILEGE_MODE, com.example.model.PrivilegeMode.STANDARD.name)
+        _privilegeMode.value = try {
+            com.example.model.PrivilegeMode.valueOf(savedMode ?: com.example.model.PrivilegeMode.STANDARD.name)
+        } catch (_: Exception) {
+            com.example.model.PrivilegeMode.STANDARD
+        }
+        if (!prefs.getBoolean(getStyleKey(KEY_STYLE_INITIALIZED, resolvedPanelStyle), false)) {
+            saveStylePreferences(appContext, resolvedPanelStyle)
+        } else {
+            loadStylePreferences(appContext, resolvedPanelStyle)
+        }
+        ThemeManager.init(appContext, forceRefresh = forceRefresh)
+        isPrefsInitialized = true
+        }
+    }
+
+    fun setInitialSetupCompleted(context: Context, completed: Boolean) {
+        _initialSetupCompleted.value = completed
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_INITIAL_SETUP_COMPLETED, completed).apply()
+    }
+
+    fun setPrivilegeMode(context: Context, mode: com.example.model.PrivilegeMode) {
+        _privilegeMode.value = mode
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putString(KEY_PRIVILEGE_MODE, mode.name).apply()
+    }
+
+    fun setUsePrimeCoreAffinity(context: Context, enabled: Boolean) {
+        _usePrimeCoreAffinity.value = enabled
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_USE_PRIME_CORE_AFFINITY, enabled).apply()
+    }
+
+    fun setDisablePanelAnimations(context: Context, disable: Boolean) {
+        _disablePanelAnimations.value = disable
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_DISABLE_PANEL_ANIMATIONS, disable).apply()
+    }
+
+    fun setScreenRecordResolution(context: Context, res: ScreenRecordResolution) {
+        _screenRecordResolution.value = res
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putString(KEY_SCREEN_RECORD_RESOLUTION, res.id).apply()
+    }
+
+    fun setScreenRecordAudioSource(context: Context, source: ScreenRecordAudioSource) {
+        _screenRecordAudioSource.value = source
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putString(KEY_SCREEN_RECORD_AUDIO_SOURCE, source.id).apply()
+    }
+
+    fun setScreenRecordFps(context: Context, fps: ScreenRecordFps) {
+        _screenRecordFps.value = fps
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putString(KEY_SCREEN_RECORD_FPS, fps.id).apply()
+    }
+
+    fun setScreenRecordShowTouches(context: Context, enabled: Boolean) {
+        _screenRecordShowTouches.value = enabled
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_SCREEN_RECORD_SHOW_TOUCHES, enabled).apply()
+    }
+
+    fun setEnableCustomVolumePanel(context: Context, enabled: Boolean) {
+        _enableCustomVolumePanel.value = enabled
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_ENABLE_CUSTOM_VOLUME_PANEL, enabled).apply()
+    }
+
+    fun saveStylePreferences(context: Context, style: QsPanelStyle) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().apply {
+            putBoolean(getStyleKey(KEY_STYLE_INITIALIZED, style), true)
+            putString(getStyleKey(KEY_GRID_LAYOUT, style), _gridLayout.value.id)
+            putInt(getStyleKey(KEY_QQS_TILE_SIZE, style), _qqsTileSize.value)
+            putInt(getStyleKey(KEY_QQS_TILE_COUNT, style), _qqsTileCount.value)
+            putBoolean(getStyleKey(KEY_SHOW_MEDIA_IN_NOTIFICATION_CONTAINER, style), _showMediaInNotificationContainer.value)
+            putString(getStyleKey(KEY_MEDIA_NOTIFICATION_STYLE, style), _mediaNotificationStyle.value.id)
+            putBoolean(getStyleKey(KEY_BRIGHTNESS_AT_BOTTOM, style), _brightnessAtBottom.value)
+            putBoolean(getStyleKey(KEY_BRIGHTNESS_IN_QQS, style), _brightnessInQqs.value)
+            putBoolean(getStyleKey(KEY_SHOW_BRIGHTNESS_GRADIENT, style), _showBrightnessGradient.value)
+            putString(getStyleKey(KEY_PROGRESS_BAR_STYLE, style), _progressBarStyle.value.id)
+            putString(getStyleKey(KEY_BRIGHTNESS_SLIDER_STYLE, style), _brightnessSliderStyle.value.id)
+            putString(getStyleKey(KEY_VOLUME_SLIDER_STYLE, style), _volumeSliderStyle.value.id)
+            putString(getStyleKey(KEY_MEDIA_SLIDER_STYLE, style), _mediaSliderStyle.value.id)
+            putBoolean(getStyleKey(KEY_SLIDER_SYNC_ALL, style), _sliderSyncAll.value)
+            putFloat(getStyleKey(KEY_PANEL_OUTER_CORNER, style), _panelOuterCorner.value)
+            putFloat(getStyleKey(KEY_PANEL_INNER_CORNER, style), _panelInnerCorner.value)
+            putBoolean(getStyleKey(KEY_PANEL_GLOBAL_CORNER_ENABLED, style), _panelGlobalCornerEnabled.value)
+            putFloat(getStyleKey(KEY_QS_BACKGROUND_CORNER, style), _qsBackgroundCorner.value)
+            putString(getStyleKey(KEY_ENABLED_TILE_SHAPE, style), _enabledTileShapeId.value)
+            putString(getStyleKey(KEY_DISABLED_TILE_SHAPE, style), _disabledTileShapeId.value)
+            putString(getStyleKey(KEY_COMPLICATION_TILE_SHAPE, style), _complicationTileShapeId.value)
+            putString(getStyleKey(KEY_INACTIVE_COMPLICATION_TILE_SHAPE, style), _inactiveComplicationTileShapeId.value)
+            putFloat(getStyleKey(KEY_COMPLICATION_ARC_THICKNESS, style), _complicationArcThicknessDp.value)
+            putBoolean(getStyleKey(KEY_TILE_OUTLINE_ENABLED, style), _tileOutlineEnabled.value)
+            putFloat(getStyleKey(KEY_TILE_OUTLINE_THICKNESS, style), _tileOutlineThicknessDp.value)
+            putBoolean(getStyleKey(KEY_COMPLICATION_OUTLINE_ENABLED, style), _complicationOutlineEnabled.value)
+            putBoolean(getStyleKey(KEY_ENABLE_LEGACY_TILE_SHAPES, style), _enableLegacyTileShapes.value)
+            putBoolean(getStyleKey(KEY_SHOW_MONET_SURFACE_BACKGROUND, style), _showMonetSurfaceBackground.value)
+            putFloat(getStyleKey(KEY_MONET_SURFACE_TRANSPARENCY, style), _monetSurfaceTransparency.value)
+            putBoolean(getStyleKey(KEY_ENABLE_GLASS_REFRACTION, style), _enableGlassRefraction.value)
+            putFloat(getStyleKey(KEY_GLASS_REFRACTION_SENSITIVITY, style), _glassRefractionSensitivity.value)
+            putString(getStyleKey(KEY_REFRACTION_STYLE, style), _refractionStyle.value.id)
+            putBoolean(getStyleKey(KEY_SHOW_QS_TILE_GRADIENT, style), _showQsTileGradient.value)
+            putBoolean(getStyleKey(KEY_SHOW_CARRIER, style), _showCarrier.value)
+            putBoolean(getStyleKey(KEY_SHOW_CARRIER_DIVIDER, style), _showCarrierDivider.value)
+            putBoolean(getStyleKey(KEY_HIDE_CARRIER_IN_EXPANDED, style), _hideCarrierInExpanded.value)
+            putBoolean(getStyleKey(KEY_USE_CLEAR_ALL_FAB, style), _useClearAllFab.value)
+            putString(getStyleKey(KEY_CLEAR_ALL_FAB_POSITION, style), _clearAllFabPosition.value.id)
+            putString(getStyleKey(KEY_CLEAR_ALL_FAB_SHAPE_ID, style), _clearAllFabShapeId.value)
+            putString(getStyleKey(KEY_CLEAR_ALL_FAB_SHAPE, style), _clearAllFabShape.value.id)
+            putString(getStyleKey(KEY_CLEAR_ALL_FAB_ICON, style), _clearAllFabIcon.value.id)
+            putFloat(getStyleKey(KEY_CLEAR_ALL_FAB_OFFSET_X, style), _clearAllFabOffsetX.value)
+            putFloat(getStyleKey(KEY_CLEAR_ALL_FAB_OFFSET_Y, style), _clearAllFabOffsetY.value)
+            putInt(getStyleKey(KEY_CLEAR_ALL_FAB_SIZE, style), _clearAllFabSize.value)
+            putBoolean(getStyleKey(KEY_DISABLE_CLEAR_ALL_BG, style), _disableClearAllBackground.value)
+            putBoolean(getStyleKey(KEY_DISABLE_CLEAR_ALL_LABEL, style), _disableClearAllLabel.value)
+            putInt(getStyleKey(KEY_CLEAR_ALL_ICON_SIZE, style), _clearAllIconSize.value)
+            putBoolean(getStyleKey(KEY_ENABLE_QQS_HORIZONTAL_SCROLL, style), _enableQqsHorizontalScroll.value)
+            putBoolean(getStyleKey(KEY_ENABLE_QQS_COMPLICATIONS_ROW, style), _enableQqsComplicationsRow.value)
+            putString(getStyleKey(KEY_QQS_2X1_COMPLICATION_IDS, style), _qqs2x1ComplicationIds.value.joinToString(","))
+            putBoolean(getStyleKey(KEY_QQS_2X1_HORIZONTAL_LINE, style), _qqs2x1HorizontalLine.value)
+            putBoolean(getStyleKey(KEY_QQS_2X1_PERIMETER_PROGRESS, style), _qqs2x1PerimeterProgress.value)
+            putFloat(getStyleKey(KEY_QQS_2X1_ACTIVE_CORNER_DP, style), _qqs2x1ActiveCornerDp.value)
+            putFloat(getStyleKey(KEY_QQS_2X1_INACTIVE_CORNER_DP, style), _qqs2x1InactiveCornerDp.value)
+            putInt(getStyleKey(KEY_QQS_2X1_TILE_HEIGHT_DP, style), _qqs2x1TileHeightDp.value)
+            putBoolean(getStyleKey(KEY_HIDE_DATE_IN_EXPANDED, style), _hideDateInExpanded.value)
+            putBoolean(getStyleKey(KEY_DISABLE_LABELS_IN_EXPANDED, style), _disableLabelsInExpanded.value)
+            putFloat(getStyleKey(KEY_QS_TILE_LABEL_FONT_SIZE, style), _qsTileLabelFontSize.value)
+            putFloat(getStyleKey(KEY_QS_TILE_SUBTITLE_FONT_SIZE, style), _qsTileSubtitleFontSize.value)
+            putBoolean(getStyleKey(KEY_ENABLE_PANEL_SHADOWS, style), _enablePanelShadows.value)
+            putBoolean(getStyleKey(KEY_ENABLE_PANEL_TOP_RIM, style), _enablePanelTopRim.value)
+            putBoolean(getStyleKey(KEY_ENABLE_TILE_TOP_RIM, style), _enableTileTopRim.value)
+            putFloat(getStyleKey(KEY_TOP_RIM_ALPHA, style), _topRimAlpha.value)
+            putFloat(getStyleKey(KEY_PANEL_SHADOW_ELEVATION, style), _panelShadowElevation.value)
+            putFloat(getStyleKey(KEY_PANEL_SHADOW_OFFSET_Y, style), _panelShadowOffsetY.value)
+            putFloat(getStyleKey(KEY_PANEL_SHADOW_ALPHA, style), _panelShadowAlpha.value)
+            putBoolean(getStyleKey(KEY_SHOW_CUSTOM_HEADER_IMAGE, style), _showCustomHeaderImage.value)
+            putString(getStyleKey(KEY_CUSTOM_HEADER_IMAGE_URI, style), _customHeaderImageUri.value)
+            putString(getStyleKey(KEY_CUSTOM_HEADER_IMAGE_TITLE, style), _customHeaderImageTitle.value)
+            putFloat(getStyleKey(KEY_CUSTOM_HEADER_IMAGE_HEIGHT, style), _customHeaderImageHeight.value)
+            putFloat(getStyleKey(KEY_CUSTOM_HEADER_IMAGE_OPACITY, style), _customHeaderImageOpacity.value)
+            putBoolean(getStyleKey(KEY_SHOW_CUSTOM_HEADER_MONET_GRADIENT, style), _showCustomHeaderMonetGradient.value)
+            putFloat(getStyleKey(KEY_CUSTOM_HEADER_MONET_GRADIENT_HEIGHT, style), _customHeaderMonetGradientHeight.value)
+            putBoolean(getStyleKey(KEY_HIDE_BRIGHTNESS_PERCENTAGE, style), _hideBrightnessPercentage.value)
+            putBoolean(getStyleKey(KEY_HIDE_BRIGHTNESS_ICON, style), _hideBrightnessIcon.value)
+            putBoolean(getStyleKey(KEY_SHOW_BRIGHTNESS_PLUS_MINUS, style), _showBrightnessPlusMinus.value)
+            putBoolean(getStyleKey(KEY_SHOW_BRIGHTNESS_CONTROLS_BACKGROUND, style), _showBrightnessControlsBackground.value)
+            apply()
+        }
+    }
+
+    fun loadStylePreferences(context: Context, style: QsPanelStyle) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val isInitialized = prefs.getBoolean(getStyleKey(KEY_STYLE_INITIALIZED, style), false)
+
+        val defaultGridLayout = when (style) {
+            QsPanelStyle.DEFAULT -> QsGridLayout.DEFAULT
+            QsPanelStyle.ANDROID_OREO, QsPanelStyle.ANDROID_MARSHMALLOW, QsPanelStyle.ANDROID_KITKAT -> QsGridLayout.GRID_3X3
+        }
+        val defaultQqsTileSize = when (style) {
+            QsPanelStyle.DEFAULT -> 48
+            QsPanelStyle.ANDROID_OREO -> 54
+            else -> 24
+        }
+        val defaultQqsTileCount = when (style) {
+            QsPanelStyle.DEFAULT -> 6
+            QsPanelStyle.ANDROID_OREO -> 6
+            else -> 5
+        }
+        val defaultMediaInNotif = when (style) {
+            QsPanelStyle.DEFAULT -> false
+            else -> true
+        }
+        val defaultMediaNotifStyle = when (style) {
+            QsPanelStyle.ANDROID_MARSHMALLOW, QsPanelStyle.ANDROID_KITKAT -> MediaNotificationStyle.COMPACT
+            else -> MediaNotificationStyle.ANDROID_10
+        }
+        val defaultBrightnessAtBottom = false
+        val defaultBrightnessInQqs = (style == QsPanelStyle.ANDROID_OREO)
+        val defaultPanelOuterCorner = when (style) {
+            QsPanelStyle.DEFAULT -> 20.0f
+            QsPanelStyle.ANDROID_MARSHMALLOW -> 4.0f
+            else -> 0.0f
+        }
+        val defaultPanelInnerCorner = when (style) {
+            QsPanelStyle.DEFAULT -> 5.0f
+            QsPanelStyle.ANDROID_MARSHMALLOW -> 4.0f
+            else -> 0.0f
+        }
+        val defaultGlobalCornerEnabled = when (style) {
+            QsPanelStyle.DEFAULT -> false
+            else -> true
+        }
+        val defaultTileOutline = (style == QsPanelStyle.ANDROID_OREO)
+        val defaultUseClearAllFab = (style == QsPanelStyle.DEFAULT)
+
+        fun readStyleBool(key: String, default: Boolean): Boolean {
+            val globalVal = prefs.getBoolean(key, default)
+            val styleKey = getStyleKey(key, style)
+            return if (isInitialized && prefs.contains(styleKey)) prefs.getBoolean(styleKey, globalVal)
+            else if (isInitialized) globalVal
+            else default
+        }
+
+        fun readStyleInt(key: String, default: Int): Int {
+            val globalVal = prefs.getInt(key, default)
+            val styleKey = getStyleKey(key, style)
+            return if (isInitialized && prefs.contains(styleKey)) prefs.getInt(styleKey, globalVal)
+            else if (isInitialized) globalVal
+            else default
+        }
+
+        fun readStyleFloat(key: String, default: Float): Float {
+            val globalVal = prefs.getFloat(key, default)
+            val styleKey = getStyleKey(key, style)
+            return if (isInitialized && prefs.contains(styleKey)) prefs.getFloat(styleKey, globalVal)
+            else if (isInitialized) globalVal
+            else default
+        }
+
+        fun readStyleString(key: String, default: String): String {
+            val globalVal = getSafeString(prefs, key, default) ?: default
+            val styleKey = getStyleKey(key, style)
+            return if (isInitialized && prefs.contains(styleKey)) getSafeString(prefs, styleKey, globalVal) ?: globalVal
+            else if (isInitialized) globalVal
+            else default
+        }
+
+        val targetGridLayout = if (isInitialized) {
+            QsGridLayout.fromId(readStyleString(KEY_GRID_LAYOUT, defaultGridLayout.id))
+        } else defaultGridLayout
+
+        val targetQqsTileSize = if (isInitialized) {
+            val size = readStyleInt(KEY_QQS_TILE_SIZE, defaultQqsTileSize)
+            when {
+                style == QsPanelStyle.ANDROID_OREO && size == 24 -> defaultQqsTileSize
+                style == QsPanelStyle.DEFAULT && size !in 32..72 -> defaultQqsTileSize
+                else -> size
+            }
+        } else defaultQqsTileSize
+        val targetQqsTileCount = if (isInitialized) readStyleInt(KEY_QQS_TILE_COUNT, defaultQqsTileCount) else defaultQqsTileCount
+        val targetMediaInNotif = if (isInitialized) readStyleBool(KEY_SHOW_MEDIA_IN_NOTIFICATION_CONTAINER, defaultMediaInNotif) else defaultMediaInNotif
+        val targetMediaNotifStyle = if (isInitialized) {
+            MediaNotificationStyle.fromId(readStyleString(KEY_MEDIA_NOTIFICATION_STYLE, defaultMediaNotifStyle.id))
+        } else defaultMediaNotifStyle
+        val targetBrightnessAtBottom = if (isInitialized) readStyleBool(KEY_BRIGHTNESS_AT_BOTTOM, defaultBrightnessAtBottom) else defaultBrightnessAtBottom
+        val defaultBrightnessInQqsForStyle = if (style == QsPanelStyle.ANDROID_OREO) false else defaultBrightnessInQqs
+        val targetBrightnessInQqs = if (style == QsPanelStyle.ANDROID_OREO) false else if (isInitialized) readStyleBool(KEY_BRIGHTNESS_IN_QQS, defaultBrightnessInQqsForStyle) else defaultBrightnessInQqsForStyle
+        val targetShowBrightnessGradient = if (isInitialized) readStyleBool(KEY_SHOW_BRIGHTNESS_GRADIENT, false) else false
+
+        val targetProgressBarStyle = if (isInitialized) {
+            ProgressBarStyle.fromId(readStyleString(KEY_PROGRESS_BAR_STYLE, ProgressBarStyle.DEFAULT.id))
+        } else ProgressBarStyle.DEFAULT
+
+        val targetBrightnessSliderStyle = if (isInitialized) {
+            ProgressBarStyle.fromId(readStyleString(KEY_BRIGHTNESS_SLIDER_STYLE, targetProgressBarStyle.id))
+        } else ProgressBarStyle.DEFAULT
+
+        val targetVolumeSliderStyle = if (isInitialized) {
+            ProgressBarStyle.fromId(readStyleString(KEY_VOLUME_SLIDER_STYLE, targetProgressBarStyle.id))
+        } else ProgressBarStyle.DEFAULT
+
+        val targetMediaSliderStyle = if (isInitialized) {
+            ProgressBarStyle.fromId(readStyleString(KEY_MEDIA_SLIDER_STYLE, targetProgressBarStyle.id))
+        } else ProgressBarStyle.DEFAULT
+
+        val targetSliderSyncAll = if (isInitialized) readStyleBool(KEY_SLIDER_SYNC_ALL, true) else true
+
+        val targetPanelOuterCorner = if (isInitialized) {
+            val corner = readStyleFloat(KEY_PANEL_OUTER_CORNER, defaultPanelOuterCorner)
+            if (style == QsPanelStyle.ANDROID_MARSHMALLOW && corner == 0.0f) defaultPanelOuterCorner else corner
+        } else defaultPanelOuterCorner
+        val targetPanelInnerCorner = if (isInitialized) {
+            val corner = readStyleFloat(KEY_PANEL_INNER_CORNER, defaultPanelInnerCorner)
+            if (style == QsPanelStyle.ANDROID_MARSHMALLOW && corner == 0.0f) defaultPanelInnerCorner else corner
+        } else defaultPanelInnerCorner
+        val targetGlobalCorner = if (isInitialized) readStyleBool(KEY_PANEL_GLOBAL_CORNER_ENABLED, defaultGlobalCornerEnabled) else defaultGlobalCornerEnabled
+        val targetQsBgCorner = if (isInitialized) readStyleFloat(KEY_QS_BACKGROUND_CORNER, targetPanelOuterCorner) else targetPanelOuterCorner
+
+        val targetEnabledShapeId = if (isInitialized) {
+            val styleEnabledKey = getStyleKey(KEY_ENABLED_TILE_SHAPE, style)
+            val fallbackEnabled = getSafeString(prefs, KEY_ENABLED_TILE_SHAPE, null)
+                ?: getSafeString(prefs, KEY_TILE_SHAPE, null)
+                ?: "circle"
+            if (prefs.contains(styleEnabledKey)) {
+                getSafeString(prefs, styleEnabledKey, fallbackEnabled) ?: fallbackEnabled
+            } else {
+                fallbackEnabled
+            }
+        } else "circle"
+        val targetDisabledShapeId = if (isInitialized) readStyleString(KEY_DISABLED_TILE_SHAPE, "circle") else "circle"
+        val targetTileOutline = if (isInitialized) readStyleBool(KEY_TILE_OUTLINE_ENABLED, defaultTileOutline) else defaultTileOutline
+        val targetTileOutlineThickness = readStyleFloat(KEY_TILE_OUTLINE_THICKNESS, 1.2f).coerceIn(0.5f, 6.0f)
+        val targetComplicationOutline = readStyleBool(KEY_COMPLICATION_OUTLINE_ENABLED, false)
+        val targetLegacyShapes = if (isInitialized) readStyleBool(KEY_ENABLE_LEGACY_TILE_SHAPES, false) else false
+
+        val targetShowMonetSurfaceBg = if (isInitialized) readStyleBool(KEY_SHOW_MONET_SURFACE_BACKGROUND, false) else false
+        val targetMonetSurfaceTransparency = if (isInitialized) readStyleFloat(KEY_MONET_SURFACE_TRANSPARENCY, 0.0f).coerceIn(0f, 0.95f) else 0.0f
+        val targetEnableGlassRefraction = _glassBackdropMode.value == GlassBackdropMode.LIQUID
+        val targetRefractionStyle = if (isInitialized) RefractionStyle.fromId(readStyleString(KEY_REFRACTION_STYLE, RefractionStyle.LIQUID.id)) else RefractionStyle.LIQUID
+        val targetGlassRefractionSensitivity = if (isInitialized) readStyleFloat(KEY_GLASS_REFRACTION_SENSITIVITY, targetRefractionStyle.defaultSensitivity).coerceIn(0.1f, 1.0f) else targetRefractionStyle.defaultSensitivity
+        val targetShowQsTileGradient = if (isInitialized) readStyleBool(KEY_SHOW_QS_TILE_GRADIENT, false) else false
+        val targetShowCarrier = if (isInitialized) readStyleBool(KEY_SHOW_CARRIER, true) else true
+        val targetShowCarrierDivider = if (isInitialized) readStyleBool(KEY_SHOW_CARRIER_DIVIDER, true) else true
+        val targetHideCarrierInExpanded = if (isInitialized) readStyleBool(KEY_HIDE_CARRIER_IN_EXPANDED, false) else false
+
+        val savedGlobalUseClearAllFab = prefs.getBoolean(KEY_USE_CLEAR_ALL_FAB, defaultUseClearAllFab)
+        val targetUseClearAllFab = if (isInitialized) readStyleBool(KEY_USE_CLEAR_ALL_FAB, savedGlobalUseClearAllFab) else defaultUseClearAllFab
+        val savedGlobalPos = getSafeString(prefs, KEY_CLEAR_ALL_FAB_POSITION, ClearAllFabPosition.CENTER.id) ?: ClearAllFabPosition.CENTER.id
+        val targetClearAllFabPos = if (isInitialized) ClearAllFabPosition.fromId(readStyleString(KEY_CLEAR_ALL_FAB_POSITION, savedGlobalPos)) else ClearAllFabPosition.fromId(savedGlobalPos)
+        val savedGlobalFabShapeId = getSafeString(prefs, KEY_CLEAR_ALL_FAB_SHAPE_ID, "circle") ?: "circle"
+        val targetClearAllFabShapeId = if (isInitialized) readStyleString(KEY_CLEAR_ALL_FAB_SHAPE_ID, savedGlobalFabShapeId) else savedGlobalFabShapeId
+        val savedGlobalFabShape = getSafeString(prefs, KEY_CLEAR_ALL_FAB_SHAPE, ClearAllFabShape.CIRCLE.id) ?: ClearAllFabShape.CIRCLE.id
+        val targetClearAllFabShape = if (isInitialized) ClearAllFabShape.fromId(readStyleString(KEY_CLEAR_ALL_FAB_SHAPE, savedGlobalFabShape)) else ClearAllFabShape.fromId(savedGlobalFabShape)
+        val savedGlobalFabIcon = getSafeString(prefs, KEY_CLEAR_ALL_FAB_ICON, ClearAllFabIcon.CLEAR_ALL.id) ?: ClearAllFabIcon.CLEAR_ALL.id
+        val targetClearAllFabIcon = if (isInitialized) ClearAllFabIcon.fromId(readStyleString(KEY_CLEAR_ALL_FAB_ICON, savedGlobalFabIcon)) else ClearAllFabIcon.fromId(savedGlobalFabIcon)
+        val savedGlobalFabOffsetX = prefs.getFloat(KEY_CLEAR_ALL_FAB_OFFSET_X, 0f)
+        val targetClearAllFabOffsetX = if (isInitialized) readStyleFloat(KEY_CLEAR_ALL_FAB_OFFSET_X, savedGlobalFabOffsetX) else savedGlobalFabOffsetX
+        val savedGlobalFabOffsetY = prefs.getFloat(KEY_CLEAR_ALL_FAB_OFFSET_Y, 0f)
+        val targetClearAllFabOffsetY = if (isInitialized) readStyleFloat(KEY_CLEAR_ALL_FAB_OFFSET_Y, savedGlobalFabOffsetY) else savedGlobalFabOffsetY
+        val savedGlobalFabSize = prefs.getInt(KEY_CLEAR_ALL_FAB_SIZE, 64)
+        val targetClearAllFabSize = if (isInitialized) readStyleInt(KEY_CLEAR_ALL_FAB_SIZE, savedGlobalFabSize) else savedGlobalFabSize
+        val targetDisableClearAllBg = if (isInitialized) readStyleBool(KEY_DISABLE_CLEAR_ALL_BG, false) else false
+        val targetDisableClearAllLabel = if (isInitialized) readStyleBool(KEY_DISABLE_CLEAR_ALL_LABEL, false) else false
+        val targetClearAllIconSize = if (isInitialized) readStyleInt(KEY_CLEAR_ALL_ICON_SIZE, 24) else 24
+        val targetEnableQqsHorizontalScroll = if (isInitialized) readStyleBool(KEY_ENABLE_QQS_HORIZONTAL_SCROLL, false) else false
+        val targetEnableQqsComplicationsRow = if (isInitialized) readStyleBool(KEY_ENABLE_QQS_COMPLICATIONS_ROW, false) else false
+        val styleQqs2x1Raw = if (isInitialized) {
+            val style2x1Key = getStyleKey(KEY_QQS_2X1_COMPLICATION_IDS, style)
+            if (prefs.contains(style2x1Key)) getSafeString(prefs, style2x1Key, null)
+            else getSafeString(prefs, KEY_QQS_2X1_COMPLICATION_IDS, null)
+        } else null
+        val targetQqs2x1ComplicationIds = if (!styleQqs2x1Raw.isNullOrBlank()) {
+            styleQqs2x1Raw.split(",").map { it.trim() }.filter { it.isNotEmpty() }.ifEmpty { DEFAULT_QQS_2X1_COMPLICATION_IDS }
+        } else {
+            DEFAULT_QQS_2X1_COMPLICATION_IDS
+        }
+        val targetQqs2x1HorizontalLine = if (isInitialized) readStyleBool(KEY_QQS_2X1_HORIZONTAL_LINE, false) else false
+        val targetQqs2x1PerimeterProgress = if (isInitialized) readStyleBool(KEY_QQS_2X1_PERIMETER_PROGRESS, false) else false
+        val targetQqs2x1ActiveCornerDp = if (isInitialized) readStyleFloat(KEY_QQS_2X1_ACTIVE_CORNER_DP, 28.0f).coerceIn(0.0f, 40.0f) else 28.0f
+        val targetQqs2x1InactiveCornerDp = if (isInitialized) readStyleFloat(KEY_QQS_2X1_INACTIVE_CORNER_DP, 12.0f).coerceIn(0.0f, 40.0f) else 12.0f
+        val targetQqs2x1TileHeightDp = if (isInitialized) readStyleInt(KEY_QQS_2X1_TILE_HEIGHT_DP, 56).coerceIn(40, 84) else 56
+
+        val targetHideDateInExpanded = if (isInitialized) readStyleBool(KEY_HIDE_DATE_IN_EXPANDED, false) else false
+        val targetDisableLabelsInExpanded = if (isInitialized) readStyleBool(KEY_DISABLE_LABELS_IN_EXPANDED, false) else false
+        val targetQsTileLabelFontSize = if (isInitialized) readStyleFloat(KEY_QS_TILE_LABEL_FONT_SIZE, 12f) else 12f
+        val targetQsTileSubtitleFontSize = if (isInitialized) readStyleFloat(KEY_QS_TILE_SUBTITLE_FONT_SIZE, 9.0f) else 9.0f
+
+        val targetEnablePanelShadows = if (isInitialized) readStyleBool(KEY_ENABLE_PANEL_SHADOWS, false) else prefs.getBoolean(KEY_ENABLE_PANEL_SHADOWS, false)
+        val targetEnablePanelTopRim = if (isInitialized) readStyleBool(KEY_ENABLE_PANEL_TOP_RIM, false) else prefs.getBoolean(KEY_ENABLE_PANEL_TOP_RIM, false)
+        val targetEnableTileTopRim = if (isInitialized) readStyleBool(KEY_ENABLE_TILE_TOP_RIM, false) else prefs.getBoolean(KEY_ENABLE_TILE_TOP_RIM, false)
+        val targetTopRimAlpha = readStyleFloat(KEY_TOP_RIM_ALPHA, 0.20f).coerceIn(0.05f, 0.30f)
+        val targetPanelShadowElevation = readStyleFloat(KEY_PANEL_SHADOW_ELEVATION, 8.0f)
+        val targetPanelShadowOffsetY = readStyleFloat(KEY_PANEL_SHADOW_OFFSET_Y, 0.0f)
+        val targetPanelShadowAlpha = readStyleFloat(KEY_PANEL_SHADOW_ALPHA, 0.35f)
+
+        val targetCollapseExpandOptions = prefs.getBoolean(KEY_COLLAPSE_EXPAND_OPTIONS, false)
+        val targetShowCustomHeaderImage = readStyleBool(KEY_SHOW_CUSTOM_HEADER_IMAGE, false)
+        val targetCustomHeaderImageUri = if (isInitialized && prefs.contains(getStyleKey(KEY_CUSTOM_HEADER_IMAGE_URI, style))) {
+            val styleUri = getSafeString(prefs, getStyleKey(KEY_CUSTOM_HEADER_IMAGE_URI, style), "") ?: ""
+            if (styleUri.isNotBlank()) styleUri else (getSafeString(prefs, KEY_CUSTOM_HEADER_IMAGE_URI, "") ?: "")
+        } else {
+            getSafeString(prefs, KEY_CUSTOM_HEADER_IMAGE_URI, "") ?: ""
+        }
+        val targetCustomHeaderImageTitle = readStyleString(KEY_CUSTOM_HEADER_IMAGE_TITLE, "Header Banner")
+        val targetCustomHeaderImageHeight = readStyleFloat(KEY_CUSTOM_HEADER_IMAGE_HEIGHT, 85f)
+        val targetCustomHeaderImageOpacity = readStyleFloat(KEY_CUSTOM_HEADER_IMAGE_OPACITY, 1.0f)
+        val targetShowCustomHeaderMonetGradient = readStyleBool(KEY_SHOW_CUSTOM_HEADER_MONET_GRADIENT, false)
+        val targetCustomHeaderMonetGradientHeight = readStyleFloat(KEY_CUSTOM_HEADER_MONET_GRADIENT_HEIGHT, 85f)
+        val targetHideBrightnessPercentage = if (isInitialized) readStyleBool(KEY_HIDE_BRIGHTNESS_PERCENTAGE, false) else false
+        val targetHideBrightnessIcon = if (isInitialized) readStyleBool(KEY_HIDE_BRIGHTNESS_ICON, false) else false
+        val targetShowBrightnessPlusMinus = if (isInitialized) readStyleBool(KEY_SHOW_BRIGHTNESS_PLUS_MINUS, false) else false
+        val targetShowBrightnessControlsBg = if (isInitialized) readStyleBool(KEY_SHOW_BRIGHTNESS_CONTROLS_BACKGROUND, false) else false
+        val styleComplicationKey = getStyleKey(KEY_COMPLICATION_TILE_SHAPE, style)
+        val globalComplicationShapeId = try {
+            prefs.getString(KEY_COMPLICATION_TILE_SHAPE, null) ?: "circle"
+        } catch (_: ClassCastException) {
+            prefs.edit().putString(KEY_COMPLICATION_TILE_SHAPE, "circle").apply()
+            "circle"
+        }
+        val targetComplicationShapeId = if (isInitialized && prefs.contains(styleComplicationKey)) {
+            try {
+                prefs.getString(styleComplicationKey, null) ?: globalComplicationShapeId
+            } catch (_: ClassCastException) {
+                prefs.edit().putString(styleComplicationKey, globalComplicationShapeId).apply()
+                globalComplicationShapeId
+            }
+        } else {
+            globalComplicationShapeId
+        }
+
+        val styleInactiveComplicationKey = getStyleKey(KEY_INACTIVE_COMPLICATION_TILE_SHAPE, style)
+        val globalInactiveComplicationShapeId = try {
+            prefs.getString(KEY_INACTIVE_COMPLICATION_TILE_SHAPE, null) ?: "circle"
+        } catch (_: ClassCastException) {
+            prefs.edit().putString(KEY_INACTIVE_COMPLICATION_TILE_SHAPE, "circle").apply()
+            "circle"
+        }
+        val targetInactiveComplicationShapeId = if (isInitialized && prefs.contains(styleInactiveComplicationKey)) {
+            try {
+                prefs.getString(styleInactiveComplicationKey, null) ?: globalInactiveComplicationShapeId
+            } catch (_: ClassCastException) {
+                prefs.edit().putString(styleInactiveComplicationKey, globalInactiveComplicationShapeId).apply()
+                globalInactiveComplicationShapeId
+            }
+        } else {
+            globalInactiveComplicationShapeId
+        }
+        val styleComplicationArcKey = getStyleKey(KEY_COMPLICATION_ARC_THICKNESS, style)
+        val globalComplicationArcThickness = prefs.getFloat(KEY_COMPLICATION_ARC_THICKNESS, 4.0f).coerceIn(1.0f, 8.0f)
+        val targetComplicationArcThickness = if (isInitialized && prefs.contains(styleComplicationArcKey)) {
+            prefs.getFloat(styleComplicationArcKey, globalComplicationArcThickness).coerceIn(1.0f, 8.0f)
+        } else {
+            globalComplicationArcThickness
+        }
+
+        // Update StateFlows
+        _gridLayout.value = targetGridLayout
+        _qqsTileSize.value = targetQqsTileSize
+        _qqsTileCount.value = targetQqsTileCount
+        _showMediaInNotificationContainer.value = targetMediaInNotif
+        _mediaNotificationStyle.value = targetMediaNotifStyle
+        _brightnessAtBottom.value = targetBrightnessAtBottom
+        _brightnessInQqs.value = targetBrightnessInQqs
+        _showBrightnessGradient.value = targetShowBrightnessGradient
+        _progressBarStyle.value = targetProgressBarStyle
+        _wavyProgressBars.value = (targetProgressBarStyle == ProgressBarStyle.WAVY)
+        _brightnessSliderStyle.value = targetBrightnessSliderStyle
+        _volumeSliderStyle.value = targetVolumeSliderStyle
+        _mediaSliderStyle.value = targetMediaSliderStyle
+        _sliderSyncAll.value = targetSliderSyncAll
+        _panelOuterCorner.value = targetPanelOuterCorner
+        _panelInnerCorner.value = targetPanelInnerCorner
+        _panelGlobalCornerEnabled.value = targetGlobalCorner
+        _qsBackgroundCorner.value = targetQsBgCorner
+        _enabledTileShapeId.value = targetEnabledShapeId
+        _enabledTileShape.value = TileShape.fromId(targetEnabledShapeId)
+        _activeSquareShape.value = (_enabledTileShape.value == TileShape.SQUIRCLE || _enabledTileShape.value == TileShape.SQUARE)
+        _disabledTileShapeId.value = targetDisabledShapeId
+        _disabledTileShape.value = TileShape.fromId(targetDisabledShapeId)
+        _complicationTileShapeId.value = targetComplicationShapeId
+        _complicationTileShape.value = TileShape.fromId(targetComplicationShapeId)
+        _inactiveComplicationTileShapeId.value = targetInactiveComplicationShapeId
+        _inactiveComplicationTileShape.value = TileShape.fromId(targetInactiveComplicationShapeId)
+        _complicationArcThicknessDp.value = targetComplicationArcThickness
+        _tileOutlineEnabled.value = targetTileOutline
+        _tileOutlineThicknessDp.value = targetTileOutlineThickness
+        _complicationOutlineEnabled.value = targetComplicationOutline
+        _enableLegacyTileShapes.value = targetLegacyShapes
+        _showMonetSurfaceBackground.value = targetShowMonetSurfaceBg
+        _monetSurfaceTransparency.value = targetMonetSurfaceTransparency
+        _enableGlassRefraction.value = targetEnableGlassRefraction
+        _refractionStyle.value = targetRefractionStyle
+        _glassRefractionSensitivity.value = _refractionStyleSensitivities.value[targetRefractionStyle] ?: targetGlassRefractionSensitivity
+        _glassRefractionScale.value = _refractionStyleScales.value[targetRefractionStyle] ?: targetRefractionStyle.defaultScale
+        _glassRefractionDispersion.value = _refractionStyleDispersions.value[targetRefractionStyle] ?: targetRefractionStyle.defaultDispersion
+        _glassRefractionCustomParam.value = _refractionStyleCustomParams.value[targetRefractionStyle] ?: targetRefractionStyle.defaultCustomParam
+        _showQsTileGradient.value = targetShowQsTileGradient
+        _showCarrier.value = targetShowCarrier
+        _showCarrierDivider.value = targetShowCarrierDivider
+        _hideCarrierInExpanded.value = targetHideCarrierInExpanded
+        _useClearAllFab.value = targetUseClearAllFab
+        _clearAllFabPosition.value = targetClearAllFabPos
+        _clearAllFabShapeId.value = targetClearAllFabShapeId
+        _clearAllFabShape.value = targetClearAllFabShape
+        _clearAllFabIcon.value = targetClearAllFabIcon
+        _clearAllFabOffsetX.value = targetClearAllFabOffsetX
+        _clearAllFabOffsetY.value = targetClearAllFabOffsetY
+        _clearAllFabSize.value = targetClearAllFabSize
+        _disableClearAllBackground.value = targetDisableClearAllBg
+        _disableClearAllLabel.value = targetDisableClearAllLabel
+        _clearAllIconSize.value = targetClearAllIconSize
+        _enableQqsHorizontalScroll.value = targetEnableQqsHorizontalScroll
+        _enableQqsComplicationsRow.value = targetEnableQqsComplicationsRow
+        _qqs2x1ComplicationIds.value = targetQqs2x1ComplicationIds
+        _qqs2x1HorizontalLine.value = targetQqs2x1HorizontalLine
+        _qqs2x1PerimeterProgress.value = targetQqs2x1PerimeterProgress
+        _qqs2x1ActiveCornerDp.value = targetQqs2x1ActiveCornerDp
+        _qqs2x1InactiveCornerDp.value = targetQqs2x1InactiveCornerDp
+        _qqs2x1TileHeightDp.value = targetQqs2x1TileHeightDp
+        _hideDateInExpanded.value = targetHideDateInExpanded
+        _disableLabelsInExpanded.value = targetDisableLabelsInExpanded
+        _qsTileLabelFontSize.value = targetQsTileLabelFontSize
+        _qsTileSubtitleFontSize.value = targetQsTileSubtitleFontSize
+        _enablePanelShadows.value = targetEnablePanelShadows
+        _enablePanelTopRim.value = targetEnablePanelTopRim
+        _enableTileTopRim.value = targetEnableTileTopRim
+        _topRimAlpha.value = targetTopRimAlpha
+        _panelShadowElevation.value = targetPanelShadowElevation
+        _panelShadowOffsetY.value = targetPanelShadowOffsetY
+        _panelShadowAlpha.value = targetPanelShadowAlpha
+        _collapseExpandOptions.value = targetCollapseExpandOptions
+        _showCustomHeaderImage.value = targetShowCustomHeaderImage
+        _customHeaderImageUri.value = targetCustomHeaderImageUri
+        _customHeaderImageTitle.value = targetCustomHeaderImageTitle
+        _customHeaderImageHeight.value = targetCustomHeaderImageHeight
+        _customHeaderImageOpacity.value = targetCustomHeaderImageOpacity
+        _showCustomHeaderMonetGradient.value = targetShowCustomHeaderMonetGradient
+        _customHeaderMonetGradientHeight.value = targetCustomHeaderMonetGradientHeight
+        _hideBrightnessPercentage.value = targetHideBrightnessPercentage
+        _hideBrightnessIcon.value = targetHideBrightnessIcon
+        _showBrightnessPlusMinus.value = targetShowBrightnessPlusMinus
+        _showBrightnessControlsBackground.value = targetShowBrightnessControlsBg
+
+        // Write active keys into prefs
+        prefs.edit().apply {
+            putString(KEY_GRID_LAYOUT, targetGridLayout.id)
+            putInt(KEY_QQS_TILE_SIZE, targetQqsTileSize)
+            putInt(KEY_QQS_TILE_COUNT, targetQqsTileCount)
+            putBoolean(KEY_SHOW_MEDIA_IN_NOTIFICATION_CONTAINER, targetMediaInNotif)
+            putString(KEY_MEDIA_NOTIFICATION_STYLE, targetMediaNotifStyle.id)
+            putBoolean(KEY_BRIGHTNESS_AT_BOTTOM, targetBrightnessAtBottom)
+            putBoolean(KEY_BRIGHTNESS_IN_QQS, targetBrightnessInQqs)
+            putBoolean(KEY_SHOW_BRIGHTNESS_GRADIENT, targetShowBrightnessGradient)
+            putString(KEY_PROGRESS_BAR_STYLE, targetProgressBarStyle.id)
+            putString(KEY_BRIGHTNESS_SLIDER_STYLE, targetBrightnessSliderStyle.id)
+            putString(KEY_VOLUME_SLIDER_STYLE, targetVolumeSliderStyle.id)
+            putString(KEY_MEDIA_SLIDER_STYLE, targetMediaSliderStyle.id)
+            putBoolean(KEY_SLIDER_SYNC_ALL, targetSliderSyncAll)
+            putFloat(KEY_PANEL_OUTER_CORNER, targetPanelOuterCorner)
+            putFloat(KEY_PANEL_INNER_CORNER, targetPanelInnerCorner)
+            putBoolean(KEY_PANEL_GLOBAL_CORNER_ENABLED, targetGlobalCorner)
+            putFloat(KEY_QS_BACKGROUND_CORNER, targetQsBgCorner)
+            putString(KEY_ENABLED_TILE_SHAPE, targetEnabledShapeId)
+            putString(KEY_DISABLED_TILE_SHAPE, targetDisabledShapeId)
+            putString(KEY_COMPLICATION_TILE_SHAPE, targetComplicationShapeId)
+            putString(KEY_INACTIVE_COMPLICATION_TILE_SHAPE, targetInactiveComplicationShapeId)
+            putFloat(KEY_COMPLICATION_ARC_THICKNESS, targetComplicationArcThickness)
+            putBoolean(KEY_TILE_OUTLINE_ENABLED, targetTileOutline)
+            putFloat(KEY_TILE_OUTLINE_THICKNESS, targetTileOutlineThickness)
+            putBoolean(KEY_COMPLICATION_OUTLINE_ENABLED, targetComplicationOutline)
+            putBoolean(KEY_ENABLE_LEGACY_TILE_SHAPES, targetLegacyShapes)
+            putBoolean(KEY_SHOW_MONET_SURFACE_BACKGROUND, targetShowMonetSurfaceBg)
+            putFloat(KEY_MONET_SURFACE_TRANSPARENCY, targetMonetSurfaceTransparency)
+            putBoolean(KEY_ENABLE_GLASS_REFRACTION, targetEnableGlassRefraction)
+            putFloat(KEY_GLASS_REFRACTION_SENSITIVITY, _glassRefractionSensitivity.value)
+            putString(KEY_REFRACTION_STYLE, targetRefractionStyle.id)
+            putBoolean(KEY_SHOW_QS_TILE_GRADIENT, targetShowQsTileGradient)
+            putBoolean(KEY_SHOW_CARRIER, targetShowCarrier)
+            putBoolean(KEY_SHOW_CARRIER_DIVIDER, targetShowCarrierDivider)
+            putBoolean(KEY_HIDE_CARRIER_IN_EXPANDED, targetHideCarrierInExpanded)
+            putBoolean(KEY_USE_CLEAR_ALL_FAB, targetUseClearAllFab)
+            putString(KEY_CLEAR_ALL_FAB_POSITION, targetClearAllFabPos.id)
+            putString(KEY_CLEAR_ALL_FAB_SHAPE_ID, targetClearAllFabShapeId)
+            putString(KEY_CLEAR_ALL_FAB_SHAPE, targetClearAllFabShape.id)
+            putString(KEY_CLEAR_ALL_FAB_ICON, targetClearAllFabIcon.id)
+            putFloat(KEY_CLEAR_ALL_FAB_OFFSET_X, targetClearAllFabOffsetX)
+            putFloat(KEY_CLEAR_ALL_FAB_OFFSET_Y, targetClearAllFabOffsetY)
+            putInt(KEY_CLEAR_ALL_FAB_SIZE, targetClearAllFabSize)
+            putBoolean(KEY_DISABLE_CLEAR_ALL_BG, targetDisableClearAllBg)
+            putBoolean(KEY_DISABLE_CLEAR_ALL_LABEL, targetDisableClearAllLabel)
+            putInt(KEY_CLEAR_ALL_ICON_SIZE, targetClearAllIconSize)
+            putBoolean(KEY_ENABLE_QQS_HORIZONTAL_SCROLL, targetEnableQqsHorizontalScroll)
+            putBoolean(KEY_ENABLE_QQS_COMPLICATIONS_ROW, targetEnableQqsComplicationsRow)
+            putString(KEY_QQS_2X1_COMPLICATION_IDS, targetQqs2x1ComplicationIds.joinToString(","))
+            putBoolean(KEY_QQS_2X1_HORIZONTAL_LINE, targetQqs2x1HorizontalLine)
+            putBoolean(KEY_QQS_2X1_PERIMETER_PROGRESS, targetQqs2x1PerimeterProgress)
+            putFloat(KEY_QQS_2X1_ACTIVE_CORNER_DP, targetQqs2x1ActiveCornerDp)
+            putFloat(KEY_QQS_2X1_INACTIVE_CORNER_DP, targetQqs2x1InactiveCornerDp)
+            putInt(KEY_QQS_2X1_TILE_HEIGHT_DP, targetQqs2x1TileHeightDp)
+            putBoolean(KEY_HIDE_DATE_IN_EXPANDED, targetHideDateInExpanded)
+            putBoolean(KEY_DISABLE_LABELS_IN_EXPANDED, targetDisableLabelsInExpanded)
+            putFloat(KEY_QS_TILE_LABEL_FONT_SIZE, targetQsTileLabelFontSize)
+            putFloat(KEY_QS_TILE_SUBTITLE_FONT_SIZE, targetQsTileSubtitleFontSize)
+            putBoolean(KEY_ENABLE_PANEL_SHADOWS, targetEnablePanelShadows)
+            putBoolean(KEY_ENABLE_PANEL_TOP_RIM, targetEnablePanelTopRim)
+            putBoolean(KEY_ENABLE_TILE_TOP_RIM, targetEnableTileTopRim)
+            putFloat(KEY_TOP_RIM_ALPHA, targetTopRimAlpha)
+            putFloat(KEY_PANEL_SHADOW_ELEVATION, targetPanelShadowElevation)
+            putFloat(KEY_PANEL_SHADOW_OFFSET_Y, targetPanelShadowOffsetY)
+            putFloat(KEY_PANEL_SHADOW_ALPHA, targetPanelShadowAlpha)
+            putBoolean(KEY_COLLAPSE_EXPAND_OPTIONS, targetCollapseExpandOptions)
+            putBoolean(KEY_SHOW_CUSTOM_HEADER_IMAGE, targetShowCustomHeaderImage)
+            putString(KEY_CUSTOM_HEADER_IMAGE_URI, targetCustomHeaderImageUri)
+            putString(KEY_CUSTOM_HEADER_IMAGE_TITLE, targetCustomHeaderImageTitle)
+            putFloat(KEY_CUSTOM_HEADER_IMAGE_HEIGHT, targetCustomHeaderImageHeight)
+            putFloat(KEY_CUSTOM_HEADER_IMAGE_OPACITY, targetCustomHeaderImageOpacity)
+            putBoolean(KEY_SHOW_CUSTOM_HEADER_MONET_GRADIENT, targetShowCustomHeaderMonetGradient)
+            putFloat(KEY_CUSTOM_HEADER_MONET_GRADIENT_HEIGHT, targetCustomHeaderMonetGradientHeight)
+            putBoolean(KEY_HIDE_BRIGHTNESS_PERCENTAGE, targetHideBrightnessPercentage)
+            putBoolean(KEY_HIDE_BRIGHTNESS_ICON, targetHideBrightnessIcon)
+            putBoolean(KEY_SHOW_BRIGHTNESS_PLUS_MINUS, targetShowBrightnessPlusMinus)
+            putBoolean(KEY_SHOW_BRIGHTNESS_CONTROLS_BACKGROUND, targetShowBrightnessControlsBg)
+            if (!isInitialized) {
+                saveStylePreferences(context, style)
+            }
+            apply()
+        }
+    }
+
+    fun setPanelStyle(context: Context, style: QsPanelStyle) {
+        if (_panelStyle.value == style) return
+        val oldStyle = _panelStyle.value
+        saveStylePreferences(context, oldStyle)
+
+        _panelStyle.value = style
+        _isAndroidOreoStyle.value = (style == QsPanelStyle.ANDROID_OREO)
+        _isAndroidMarshmallowStyle.value = (style == QsPanelStyle.ANDROID_MARSHMALLOW)
+        _isAndroidKitKatStyle.value = (style == QsPanelStyle.ANDROID_KITKAT)
+
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(KEY_PANEL_STYLE, style.id)
+            .putBoolean(KEY_ANDROID_OREO_STYLE, style == QsPanelStyle.ANDROID_OREO)
+            .apply()
+
+        loadStylePreferences(context, style)
+    }
+
+    fun isAndroidOreoStyle(context: Context): Boolean {
+        return _isAndroidOreoStyle.value || (_panelStyle.value == QsPanelStyle.ANDROID_OREO)
+    }
+
+    fun isAndroidMarshmallowStyle(context: Context): Boolean {
+        return _isAndroidMarshmallowStyle.value || (_panelStyle.value == QsPanelStyle.ANDROID_MARSHMALLOW)
+    }
+
+    fun isAndroidKitKatStyle(context: Context): Boolean {
+        return _isAndroidKitKatStyle.value || (_panelStyle.value == QsPanelStyle.ANDROID_KITKAT)
+    }
+
+    fun isClassicStyle(context: Context): Boolean {
+        return isAndroidOreoStyle(context) || isAndroidMarshmallowStyle(context) || isAndroidKitKatStyle(context)
+    }
+
+    fun setAndroidOreoStyle(context: Context, enabled: Boolean) {
+        val style = if (enabled) QsPanelStyle.ANDROID_OREO else QsPanelStyle.DEFAULT
+        setPanelStyle(context, style)
+    }
+
+    fun setTileHidden(context: Context, tileId: String, hidden: Boolean) {
+        val current = _hiddenTileIds.value.toMutableSet()
+        if (hidden) {
+            current.add(tileId)
+        } else {
+            current.remove(tileId)
+        }
+        _hiddenTileIds.value = current
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putString(KEY_HIDDEN_TILE_IDS, current.joinToString(",")).apply()
+    }
+
+    fun setAllTilesHidden(context: Context, hiddenIds: Set<String>) {
+        _hiddenTileIds.value = hiddenIds
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putString(KEY_HIDDEN_TILE_IDS, hiddenIds.joinToString(",")).apply()
+    }
+
+    fun setForceShowMediaPreview(context: Context, force: Boolean) {
+        _forceShowMediaPreview.value = force
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_FORCE_SHOW_MEDIA_PREVIEW, force).apply()
+    }
+
+    fun setEndlessRootMode(context: Context, enabled: Boolean) {
+        _endlessRootMode.value = enabled
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_ENDLESS_ROOT_MODE, enabled).apply()
+        try {
+            val engine = com.example.system.NativeTileManager.instance?.privilegeEngine
+                ?: com.example.system.PrivilegeEngine.getShared(context)
+            engine.setEndlessRootMode(enabled)
+        } catch (_: Exception) {}
+    }
+
+    fun setShowMediaInNotificationContainer(context: Context, show: Boolean) {
+        _showMediaInNotificationContainer.value = show
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putBoolean(KEY_SHOW_MEDIA_IN_NOTIFICATION_CONTAINER, show)
+            .putBoolean(getStyleKey(KEY_SHOW_MEDIA_IN_NOTIFICATION_CONTAINER), show)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setMediaNotificationStyle(context: Context, style: MediaNotificationStyle) {
+        _mediaNotificationStyle.value = style
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(KEY_MEDIA_NOTIFICATION_STYLE, style.id)
+            .putString(getStyleKey(KEY_MEDIA_NOTIFICATION_STYLE), style.id)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setUseMediaArtworkColors(context: Context, useArtwork: Boolean) {
+        _useMediaArtworkColors.value = useArtwork
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putBoolean(KEY_USE_MEDIA_ARTWORK_COLORS, useArtwork)
+            .apply()
+    }
+
+    fun setAnimationSpeedScale(context: Context, value: Float) {
+        _animationSpeedScale.value = value
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putFloat(KEY_ANIMATION_SPEED_SCALE, value).apply()
+    }
+
+    fun setThemeMode(context: Context, mode: ThemeMode) {
+        _themeMode.value = mode
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putString(KEY_THEME_MODE, mode.id).apply()
+    }
+
+    fun setDragHandleVerticalOffset(context: Context, offset: Float) {
+        _dragHandleVerticalOffset.value = offset
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putFloat(KEY_DRAG_HANDLE_VERTICAL_OFFSET, offset).apply()
+    }
+
+    fun setDragHandleLength(context: Context, length: Float) {
+        _dragHandleLength.value = length
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putFloat(KEY_DRAG_HANDLE_LENGTH, length).apply()
+    }
+
+    fun setGridLayout(context: Context, layout: QsGridLayout) {
+        _gridLayout.value = layout
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(KEY_GRID_LAYOUT, layout.id)
+            .putString(getStyleKey(KEY_GRID_LAYOUT), layout.id)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setQqsTileSize(context: Context, size: Int) {
+        _qqsTileSize.value = size
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putInt(KEY_QQS_TILE_SIZE, size)
+            .putInt(getStyleKey(KEY_QQS_TILE_SIZE), size)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setQqsTileCount(context: Context, count: Int) {
+        _qqsTileCount.value = count
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putInt(KEY_QQS_TILE_COUNT, count)
+            .putInt(getStyleKey(KEY_QQS_TILE_COUNT), count)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setEditButtonPosition(context: Context, position: EditButtonPosition) {
+        _editButtonPosition.value = position
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putString(KEY_EDIT_BUTTON_POSITION, position.id).apply()
+    }
+
+    fun setDatePosition(context: Context, position: DatePosition) {
+        _datePosition.value = position
+        _showDateInQqsHeader.value = (position == DatePosition.NEXT_TO_TIME)
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(KEY_DATE_POSITION, position.id)
+            .putBoolean(KEY_SHOW_DATE_IN_QQS_HEADER, position == DatePosition.NEXT_TO_TIME)
+            .apply()
+    }
+
+    fun setBatteryPercentageLocation(context: Context, location: BatteryPercentageLocation) {
+        _batteryPercentageLocation.value = location
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putString("battery_percentage_location", location.id).apply()
+    }
+
+    fun setSettingsIconLocation(context: Context, location: SettingsIconLocation) {
+        _settingsIconLocation.value = location
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putString("settings_icon_location", location.id).apply()
+    }
+
+    fun setDisableClearAllBackground(context: Context, disable: Boolean) {
+        _disableClearAllBackground.value = disable
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putBoolean(KEY_DISABLE_CLEAR_ALL_BG, disable)
+            .putBoolean(getStyleKey(KEY_DISABLE_CLEAR_ALL_BG), disable)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setDisableClearAllLabel(context: Context, disable: Boolean) {
+        _disableClearAllLabel.value = disable
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putBoolean(KEY_DISABLE_CLEAR_ALL_LABEL, disable)
+            .putBoolean(getStyleKey(KEY_DISABLE_CLEAR_ALL_LABEL), disable)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setClearAllIconSize(context: Context, size: Int) {
+        _clearAllIconSize.value = size
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putInt(KEY_CLEAR_ALL_ICON_SIZE, size)
+            .putInt(getStyleKey(KEY_CLEAR_ALL_ICON_SIZE), size)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setEnableQqsHorizontalScroll(context: Context, enable: Boolean) {
+        _enableQqsHorizontalScroll.value = enable
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putBoolean(KEY_ENABLE_QQS_HORIZONTAL_SCROLL, enable)
+            .putBoolean(getStyleKey(KEY_ENABLE_QQS_HORIZONTAL_SCROLL), enable)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setEnableQqsComplicationsRow(context: Context, enable: Boolean) {
+        _enableQqsComplicationsRow.value = enable
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putBoolean(KEY_ENABLE_QQS_COMPLICATIONS_ROW, enable)
+            .putBoolean(getStyleKey(KEY_ENABLE_QQS_COMPLICATIONS_ROW), enable)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setQqs2x1ComplicationIds(context: Context, ids: List<String>) {
+        val sanitized = ids.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+            .ifEmpty { DEFAULT_QQS_2X1_COMPLICATION_IDS }
+        _qqs2x1ComplicationIds.value = sanitized
+        val joined = sanitized.joinToString(",")
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(KEY_QQS_2X1_COMPLICATION_IDS, joined)
+            .putString(getStyleKey(KEY_QQS_2X1_COMPLICATION_IDS), joined)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setQqs2x1HorizontalLine(context: Context, enabled: Boolean) {
+        _qqs2x1HorizontalLine.value = enabled
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putBoolean(KEY_QQS_2X1_HORIZONTAL_LINE, enabled)
+            .putBoolean(getStyleKey(KEY_QQS_2X1_HORIZONTAL_LINE), enabled)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    data class Qqs2x1ProgressDisplayMode(
+        val showPerimeterBar: Boolean,
+        val showHorizontalLine: Boolean,
+        val showIconArc: Boolean
+    )
+
+    fun resolveQqs2x1ProgressDisplayMode(
+        useHorizontalLine: Boolean,
+        usePerimeterProgress: Boolean
+    ): Qqs2x1ProgressDisplayMode {
+        return when {
+            usePerimeterProgress -> Qqs2x1ProgressDisplayMode(
+                showPerimeterBar = true,
+                showHorizontalLine = false,
+                showIconArc = false
+            )
+            useHorizontalLine -> Qqs2x1ProgressDisplayMode(
+                showPerimeterBar = false,
+                showHorizontalLine = true,
+                showIconArc = false
+            )
+            else -> Qqs2x1ProgressDisplayMode(
+                showPerimeterBar = false,
+                showHorizontalLine = false,
+                showIconArc = true
+            )
+        }
+    }
+
+    fun setQqs2x1PerimeterProgress(context: Context, enabled: Boolean) {
+        _qqs2x1PerimeterProgress.value = enabled
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putBoolean(KEY_QQS_2X1_PERIMETER_PROGRESS, enabled)
+            .putBoolean(getStyleKey(KEY_QQS_2X1_PERIMETER_PROGRESS), enabled)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setQqs2x1ActiveCornerDp(context: Context, cornerDp: Float) {
+        val clamped = cornerDp.coerceIn(0.0f, 40.0f)
+        _qqs2x1ActiveCornerDp.value = clamped
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(KEY_QQS_2X1_ACTIVE_CORNER_DP, clamped)
+            .putFloat(getStyleKey(KEY_QQS_2X1_ACTIVE_CORNER_DP), clamped)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setQqs2x1InactiveCornerDp(context: Context, cornerDp: Float) {
+        val clamped = cornerDp.coerceIn(0.0f, 40.0f)
+        _qqs2x1InactiveCornerDp.value = clamped
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(KEY_QQS_2X1_INACTIVE_CORNER_DP, clamped)
+            .putFloat(getStyleKey(KEY_QQS_2X1_INACTIVE_CORNER_DP), clamped)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setQqs2x1TileHeightDp(context: Context, heightDp: Int) {
+        val clamped = heightDp.coerceIn(40, 84)
+        _qqs2x1TileHeightDp.value = clamped
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putInt(KEY_QQS_2X1_TILE_HEIGHT_DP, clamped)
+            .putInt(getStyleKey(KEY_QQS_2X1_TILE_HEIGHT_DP), clamped)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun toggleQqs2x1ComplicationId(context: Context, id: String) {
+        val current = _qqs2x1ComplicationIds.value.toMutableList()
+        if (current.contains(id)) {
+            if (current.size > 1) {
+                current.remove(id)
+            }
+        } else {
+            current.add(id)
+        }
+        setQqs2x1ComplicationIds(context, current)
+    }
+
+    fun moveQqs2x1ComplicationId(context: Context, fromIndex: Int, toIndex: Int) {
+        val current = _qqs2x1ComplicationIds.value.toMutableList()
+        if (fromIndex !in current.indices || toIndex !in current.indices || fromIndex == toIndex) return
+        val item = current.removeAt(fromIndex)
+        current.add(toIndex, item)
+        setQqs2x1ComplicationIds(context, current)
+    }
+
+    fun insertQqs2x1ComplicationId(context: Context, id: String, targetIndex: Int? = null) {
+        val cleanId = id.trim()
+        if (cleanId.isEmpty()) return
+        val current = _qqs2x1ComplicationIds.value.toMutableList()
+        val existingIdx = current.indexOf(cleanId)
+        if (existingIdx != -1) {
+            if (targetIndex != null && targetIndex in current.indices && existingIdx != targetIndex) {
+                current.removeAt(existingIdx)
+                current.add(targetIndex.coerceIn(0, current.size), cleanId)
+            }
+        } else {
+            val insertIdx = targetIndex?.coerceIn(0, current.size) ?: current.size
+            current.add(insertIdx, cleanId)
+        }
+        setQqs2x1ComplicationIds(context, current)
+    }
+
+    fun removeQqs2x1ComplicationId(context: Context, id: String) {
+        val current = _qqs2x1ComplicationIds.value.toMutableList()
+        if (current.contains(id) && current.size > 1) {
+            current.remove(id)
+            setQqs2x1ComplicationIds(context, current)
+        }
+    }
+
+    fun setEnablePanelShadows(context: Context, enable: Boolean) {
+        _enablePanelShadows.value = enable
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putBoolean(KEY_ENABLE_PANEL_SHADOWS, enable)
+            .putBoolean(getStyleKey(KEY_ENABLE_PANEL_SHADOWS), enable)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setEnablePanelTopRim(context: Context, enable: Boolean) {
+        _enablePanelTopRim.value = enable
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putBoolean(KEY_ENABLE_PANEL_TOP_RIM, enable)
+            .putBoolean(getStyleKey(KEY_ENABLE_PANEL_TOP_RIM), enable)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setEnableTileTopRim(context: Context, enable: Boolean) {
+        _enableTileTopRim.value = enable
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putBoolean(KEY_ENABLE_TILE_TOP_RIM, enable)
+            .putBoolean(getStyleKey(KEY_ENABLE_TILE_TOP_RIM), enable)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setTopRimAlpha(context: Context, alpha: Float) {
+        val clamped = alpha.coerceIn(0.05f, 0.30f)
+        _topRimAlpha.value = clamped
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(KEY_TOP_RIM_ALPHA, clamped)
+            .putFloat(getStyleKey(KEY_TOP_RIM_ALPHA), clamped)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setPanelShadowElevation(context: Context, elevation: Float) {
+        _panelShadowElevation.value = elevation
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(KEY_PANEL_SHADOW_ELEVATION, elevation)
+            .putFloat(getStyleKey(KEY_PANEL_SHADOW_ELEVATION), elevation)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setPanelShadowOffsetY(context: Context, offset: Float) {
+        _panelShadowOffsetY.value = offset
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(KEY_PANEL_SHADOW_OFFSET_Y, offset)
+            .putFloat(getStyleKey(KEY_PANEL_SHADOW_OFFSET_Y), offset)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setPanelShadowAlpha(context: Context, alpha: Float) {
+        _panelShadowAlpha.value = alpha
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(KEY_PANEL_SHADOW_ALPHA, alpha)
+            .putFloat(getStyleKey(KEY_PANEL_SHADOW_ALPHA), alpha)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun resetPanelShadowParams(context: Context) {
+        _panelShadowElevation.value = 8f
+        _panelShadowOffsetY.value = 0f
+        _panelShadowAlpha.value = 0.35f
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(KEY_PANEL_SHADOW_ELEVATION, 8f)
+            .putFloat(KEY_PANEL_SHADOW_OFFSET_Y, 0f)
+            .putFloat(KEY_PANEL_SHADOW_ALPHA, 0.35f)
+            .putFloat(getStyleKey(KEY_PANEL_SHADOW_ELEVATION), 8f)
+            .putFloat(getStyleKey(KEY_PANEL_SHADOW_OFFSET_Y), 0f)
+            .putFloat(getStyleKey(KEY_PANEL_SHADOW_ALPHA), 0.35f)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setUseClearAllFab(context: Context, use: Boolean) {
+        _useClearAllFab.value = use
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putBoolean(KEY_USE_CLEAR_ALL_FAB, use)
+            .putBoolean(getStyleKey(KEY_USE_CLEAR_ALL_FAB), use)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setClearAllFabPosition(context: Context, pos: ClearAllFabPosition) {
+        _clearAllFabPosition.value = pos
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(KEY_CLEAR_ALL_FAB_POSITION, pos.id)
+            .putString(getStyleKey(KEY_CLEAR_ALL_FAB_POSITION), pos.id)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setClearAllFabShape(context: Context, shape: ClearAllFabShape) {
+        _clearAllFabShape.value = shape
+        _clearAllFabShapeId.value = shape.id
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(KEY_CLEAR_ALL_FAB_SHAPE, shape.id)
+            .putString(KEY_CLEAR_ALL_FAB_SHAPE_ID, shape.id)
+            .putString(getStyleKey(KEY_CLEAR_ALL_FAB_SHAPE), shape.id)
+            .putString(getStyleKey(KEY_CLEAR_ALL_FAB_SHAPE_ID), shape.id)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setClearAllFabShapeId(context: Context, shapeId: String) {
+        _clearAllFabShapeId.value = shapeId
+        val shape = ClearAllFabShape.fromId(shapeId)
+        _clearAllFabShape.value = shape
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(KEY_CLEAR_ALL_FAB_SHAPE_ID, shapeId)
+            .putString(KEY_CLEAR_ALL_FAB_SHAPE, shapeId)
+            .putString(getStyleKey(KEY_CLEAR_ALL_FAB_SHAPE_ID), shapeId)
+            .putString(getStyleKey(KEY_CLEAR_ALL_FAB_SHAPE), shapeId)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setClearAllFabIcon(context: Context, icon: ClearAllFabIcon) {
+        _clearAllFabIcon.value = icon
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(KEY_CLEAR_ALL_FAB_ICON, icon.id)
+            .putString(getStyleKey(KEY_CLEAR_ALL_FAB_ICON), icon.id)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setClearAllFabOffsetX(context: Context, offset: Float) {
+        _clearAllFabOffsetX.value = offset
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(KEY_CLEAR_ALL_FAB_OFFSET_X, offset)
+            .putFloat(getStyleKey(KEY_CLEAR_ALL_FAB_OFFSET_X), offset)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setClearAllFabOffsetY(context: Context, offset: Float) {
+        _clearAllFabOffsetY.value = offset
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(KEY_CLEAR_ALL_FAB_OFFSET_Y, offset)
+            .putFloat(getStyleKey(KEY_CLEAR_ALL_FAB_OFFSET_Y), offset)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setClearAllFabSize(context: Context, size: Int) {
+        _clearAllFabSize.value = size
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putInt(KEY_CLEAR_ALL_FAB_SIZE, size)
+            .putInt(getStyleKey(KEY_CLEAR_ALL_FAB_SIZE), size)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun resetClearAllFabOffsets(context: Context) {
+        _clearAllFabOffsetX.value = 0f
+        _clearAllFabOffsetY.value = 0f
+        _clearAllFabSize.value = 64
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(KEY_CLEAR_ALL_FAB_OFFSET_X, 0f)
+            .putFloat(KEY_CLEAR_ALL_FAB_OFFSET_Y, 0f)
+            .putInt(KEY_CLEAR_ALL_FAB_SIZE, 64)
+            .putFloat(getStyleKey(KEY_CLEAR_ALL_FAB_OFFSET_X), 0f)
+            .putFloat(getStyleKey(KEY_CLEAR_ALL_FAB_OFFSET_Y), 0f)
+            .putInt(getStyleKey(KEY_CLEAR_ALL_FAB_SIZE), 64)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setShowDateInQqsHeader(context: Context, enabled: Boolean) {
+        val pos = if (enabled) DatePosition.NEXT_TO_TIME else DatePosition.BELOW_TIME
+        setDatePosition(context, pos)
+    }
+
+    fun setEnabledTileShapeId(context: Context, shapeId: String) {
+        _enabledTileShapeId.value = shapeId
+        val shape = TileShape.fromId(shapeId)
+        _enabledTileShape.value = shape
+        _activeSquareShape.value = (shape == TileShape.SQUIRCLE || shape == TileShape.SQUARE)
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(KEY_ENABLED_TILE_SHAPE, shapeId)
+            .putString(KEY_TILE_SHAPE, shapeId)
+            .putBoolean(KEY_ACTIVE_SQUARE_SHAPE, shape == TileShape.SQUIRCLE || shape == TileShape.SQUARE)
+            .putString(getStyleKey(KEY_ENABLED_TILE_SHAPE), shapeId)
+            .putString(getStyleKey(KEY_TILE_SHAPE), shapeId)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setDisabledTileShapeId(context: Context, shapeId: String) {
+        _disabledTileShapeId.value = shapeId
+        val shape = TileShape.fromId(shapeId)
+        _disabledTileShape.value = shape
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(KEY_DISABLED_TILE_SHAPE, shapeId)
+            .putString(getStyleKey(KEY_DISABLED_TILE_SHAPE), shapeId)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setComplicationTileShapeId(context: Context, shapeId: String) {
+        _complicationTileShapeId.value = shapeId
+        val shape = TileShape.fromId(shapeId)
+        _complicationTileShape.value = shape
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(KEY_COMPLICATION_TILE_SHAPE, shapeId)
+            .putString(getStyleKey(KEY_COMPLICATION_TILE_SHAPE), shapeId)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setInactiveComplicationTileShapeId(context: Context, shapeId: String) {
+        _inactiveComplicationTileShapeId.value = shapeId
+        val shape = TileShape.fromId(shapeId)
+        _inactiveComplicationTileShape.value = shape
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(KEY_INACTIVE_COMPLICATION_TILE_SHAPE, shapeId)
+            .putString(getStyleKey(KEY_INACTIVE_COMPLICATION_TILE_SHAPE), shapeId)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setComplicationArcThicknessDp(context: Context, thicknessDp: Float) {
+        val clamped = kotlin.math.round(thicknessDp.coerceIn(1.0f, 8.0f) * 10f) / 10f
+        _complicationArcThicknessDp.value = clamped
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(KEY_COMPLICATION_ARC_THICKNESS, clamped)
+            .putFloat(getStyleKey(KEY_COMPLICATION_ARC_THICKNESS), clamped)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setEnabledTileShape(context: Context, shape: TileShape) {
+        setEnabledTileShapeId(context, shape.id)
+    }
+
+    fun setDisabledTileShape(context: Context, shape: TileShape) {
+        setDisabledTileShapeId(context, shape.id)
+    }
+
+    fun setTileShape(context: Context, shape: TileShape) {
+        setEnabledTileShape(context, shape)
+    }
+
+    fun setActiveSquareShape(context: Context, enabled: Boolean) {
+        val shape = if (enabled) TileShape.SQUIRCLE else TileShape.CIRCLE
+        setTileShape(context, shape)
+    }
+
+    fun setTileOutlineEnabled(context: Context, enabled: Boolean) {
+        _tileOutlineEnabled.value = enabled
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putBoolean(KEY_TILE_OUTLINE_ENABLED, enabled)
+            .putBoolean(getStyleKey(KEY_TILE_OUTLINE_ENABLED), enabled)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setTileOutlineThicknessDp(context: Context, thicknessDp: Float) {
+        val clamped = kotlin.math.round(thicknessDp.coerceIn(0.5f, 6.0f) * 10f) / 10f
+        _tileOutlineThicknessDp.value = clamped
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(KEY_TILE_OUTLINE_THICKNESS, clamped)
+            .putFloat(getStyleKey(KEY_TILE_OUTLINE_THICKNESS), clamped)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setComplicationOutlineEnabled(context: Context, enabled: Boolean) {
+        _complicationOutlineEnabled.value = enabled
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putBoolean(KEY_COMPLICATION_OUTLINE_ENABLED, enabled)
+            .putBoolean(getStyleKey(KEY_COMPLICATION_OUTLINE_ENABLED), enabled)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setHideQqsDragHandle(context: Context, hide: Boolean) {
+        _hideQqsDragHandle.value = hide
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_HIDE_QQS_DRAG_HANDLE, hide).apply()
+    }
+
+    fun setHideQqsEmptyNotifLabels(context: Context, hide: Boolean) {
+        _hideQqsEmptyNotifLabels.value = hide
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_HIDE_QQS_EMPTY_NOTIF_LABELS, hide).apply()
+    }
+
+    fun setShowCarrier(context: Context, show: Boolean) {
+        _showCarrier.value = show
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putBoolean(KEY_SHOW_CARRIER, show)
+            .putBoolean(getStyleKey(KEY_SHOW_CARRIER), show)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+        if (show && !_showCarrierDivider.value) {
+            setShowCarrierDivider(context, true)
+        }
+    }
+
+    fun setShowCarrierDivider(context: Context, show: Boolean) {
+        _showCarrierDivider.value = show
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putBoolean(KEY_SHOW_CARRIER_DIVIDER, show)
+            .putBoolean(getStyleKey(KEY_SHOW_CARRIER_DIVIDER), show)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setMoveCollapseToQqsFooter(context: Context, enabled: Boolean) {
+        _moveCollapseToQqsFooter.value = enabled
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_MOVE_COLLAPSE_TO_QQS_FOOTER, enabled).apply()
+    }
+
+    fun setCarrierDividerAsLine(context: Context, asLine: Boolean) {
+        _carrierDividerAsLine.value = asLine
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_CARRIER_DIVIDER_AS_LINE, asLine).apply()
+    }
+
+    fun setHideCarrierInExpanded(context: Context, hide: Boolean) {
+        _hideCarrierInExpanded.value = hide
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putBoolean(KEY_HIDE_CARRIER_IN_EXPANDED, hide)
+            .putBoolean(getStyleKey(KEY_HIDE_CARRIER_IN_EXPANDED), hide)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setBrightnessAtBottom(context: Context, value: Boolean) {
+        _brightnessAtBottom.value = value
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putBoolean(KEY_BRIGHTNESS_AT_BOTTOM, value)
+            .putBoolean(getStyleKey(KEY_BRIGHTNESS_AT_BOTTOM), value)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setBrightnessInQqs(context: Context, value: Boolean) {
+        val effectiveValue = if (_isAndroidOreoStyle.value || _panelStyle.value == QsPanelStyle.ANDROID_OREO) false else value
+        _brightnessInQqs.value = effectiveValue
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putBoolean(KEY_BRIGHTNESS_IN_QQS, effectiveValue)
+            .putBoolean(getStyleKey(KEY_BRIGHTNESS_IN_QQS), effectiveValue)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setHideBrightnessPercentage(context: Context, value: Boolean) {
+        _hideBrightnessPercentage.value = value
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putBoolean(KEY_HIDE_BRIGHTNESS_PERCENTAGE, value)
+            .putBoolean(getStyleKey(KEY_HIDE_BRIGHTNESS_PERCENTAGE), value)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setHideBrightnessIcon(context: Context, value: Boolean) {
+        _hideBrightnessIcon.value = value
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putBoolean(KEY_HIDE_BRIGHTNESS_ICON, value)
+            .putBoolean(getStyleKey(KEY_HIDE_BRIGHTNESS_ICON), value)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setShowBrightnessPlusMinus(context: Context, value: Boolean) {
+        _showBrightnessPlusMinus.value = value
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putBoolean(KEY_SHOW_BRIGHTNESS_PLUS_MINUS, value)
+            .putBoolean(getStyleKey(KEY_SHOW_BRIGHTNESS_PLUS_MINUS), value)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setShowBrightnessControlsBackground(context: Context, value: Boolean) {
+        _showBrightnessControlsBackground.value = value
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putBoolean(KEY_SHOW_BRIGHTNESS_CONTROLS_BACKGROUND, value)
+            .putBoolean(getStyleKey(KEY_SHOW_BRIGHTNESS_CONTROLS_BACKGROUND), value)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setShowBrightnessGradient(context: Context, value: Boolean) {
+        _showBrightnessGradient.value = value
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putBoolean(KEY_SHOW_BRIGHTNESS_GRADIENT, value)
+            .putBoolean(getStyleKey(KEY_SHOW_BRIGHTNESS_GRADIENT), value)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setMinBrightness(context: Context, value: Int) {
+        val clampedMin = value.coerceIn(1, 2047)
+        val finalMin = if (clampedMin > _maxBrightness.value) _maxBrightness.value else clampedMin
+        _minBrightness.value = finalMin
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putInt(KEY_MIN_BRIGHTNESS, finalMin).apply()
+    }
+
+    fun setMaxBrightness(context: Context, value: Int) {
+        val clampedMax = value.coerceIn(1, 2047)
+        val finalMax = if (clampedMax < _minBrightness.value) _minBrightness.value else clampedMax
+        _maxBrightness.value = finalMax
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putInt(KEY_MAX_BRIGHTNESS, finalMax).apply()
+    }
+
+    fun setProgressBarStyle(context: Context, style: ProgressBarStyle) {
+        _progressBarStyle.value = style
+        _wavyProgressBars.value = (style == ProgressBarStyle.WAVY)
+        if (_sliderSyncAll.value) {
+            _brightnessSliderStyle.value = style
+            _volumeSliderStyle.value = style
+            _mediaSliderStyle.value = style
+        }
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val editor = prefs.edit()
+            .putString(KEY_PROGRESS_BAR_STYLE, style.id)
+            .putString(getStyleKey(KEY_PROGRESS_BAR_STYLE), style.id)
+            .putBoolean(KEY_WAVY_PROGRESS_BARS, style == ProgressBarStyle.WAVY)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+        if (_sliderSyncAll.value) {
+            editor.putString(KEY_BRIGHTNESS_SLIDER_STYLE, style.id)
+                .putString(getStyleKey(KEY_BRIGHTNESS_SLIDER_STYLE), style.id)
+                .putString(KEY_VOLUME_SLIDER_STYLE, style.id)
+                .putString(getStyleKey(KEY_VOLUME_SLIDER_STYLE), style.id)
+                .putString(KEY_MEDIA_SLIDER_STYLE, style.id)
+                .putString(getStyleKey(KEY_MEDIA_SLIDER_STYLE), style.id)
+        }
+        editor.apply()
+    }
+
+    fun setSliderSyncAll(context: Context, sync: Boolean) {
+        _sliderSyncAll.value = sync
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val editor = prefs.edit()
+            .putBoolean(KEY_SLIDER_SYNC_ALL, sync)
+            .putBoolean(getStyleKey(KEY_SLIDER_SYNC_ALL), sync)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+        if (sync) {
+            val style = _progressBarStyle.value
+            _brightnessSliderStyle.value = style
+            _volumeSliderStyle.value = style
+            _mediaSliderStyle.value = style
+            editor.putString(KEY_BRIGHTNESS_SLIDER_STYLE, style.id)
+                .putString(getStyleKey(KEY_BRIGHTNESS_SLIDER_STYLE), style.id)
+                .putString(KEY_VOLUME_SLIDER_STYLE, style.id)
+                .putString(getStyleKey(KEY_VOLUME_SLIDER_STYLE), style.id)
+                .putString(KEY_MEDIA_SLIDER_STYLE, style.id)
+                .putString(getStyleKey(KEY_MEDIA_SLIDER_STYLE), style.id)
+        }
+        editor.apply()
+    }
+
+    fun setSliderStyleForTarget(context: Context, target: QsSliderTarget, style: ProgressBarStyle) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val editor = prefs.edit().putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+        when (target) {
+            QsSliderTarget.BRIGHTNESS -> {
+                _brightnessSliderStyle.value = style
+                editor.putString(KEY_BRIGHTNESS_SLIDER_STYLE, style.id)
+                editor.putString(getStyleKey(KEY_BRIGHTNESS_SLIDER_STYLE), style.id)
+            }
+            QsSliderTarget.VOLUME -> {
+                _volumeSliderStyle.value = style
+                editor.putString(KEY_VOLUME_SLIDER_STYLE, style.id)
+                editor.putString(getStyleKey(KEY_VOLUME_SLIDER_STYLE), style.id)
+            }
+            QsSliderTarget.MEDIA -> {
+                _mediaSliderStyle.value = style
+                editor.putString(KEY_MEDIA_SLIDER_STYLE, style.id)
+                editor.putString(getStyleKey(KEY_MEDIA_SLIDER_STYLE), style.id)
+            }
+        }
+        editor.apply()
+    }
+
+    fun setWavyProgressBars(context: Context, enabled: Boolean) {
+        val style = if (enabled) ProgressBarStyle.WAVY else ProgressBarStyle.DEFAULT
+        setProgressBarStyle(context, style)
+    }
+
+    fun setGlassBackdropMode(context: Context, mode: GlassBackdropMode) {
+        _glassBackdropMode.value = mode
+        val blurActive = mode != GlassBackdropMode.OFF
+        val refractionActive = mode == GlassBackdropMode.LIQUID
+        _enableContainerBlur.value = blurActive
+        _enableGlassRefraction.value = refractionActive
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(KEY_GLASS_BACKDROP_MODE, mode.id)
+            .putBoolean(KEY_ENABLE_CONTAINER_BLUR, blurActive)
+            .putBoolean(KEY_ENABLE_GLASS_REFRACTION, refractionActive)
+            .putBoolean(getStyleKey(KEY_ENABLE_GLASS_REFRACTION), refractionActive)
+            .apply()
+    }
+
+    fun setEnableContainerBlur(context: Context, enabled: Boolean) {
+        val nextMode = when {
+            !enabled -> GlassBackdropMode.OFF
+            _glassBackdropMode.value == GlassBackdropMode.LIQUID -> GlassBackdropMode.LIQUID
+            else -> GlassBackdropMode.FROSTED
+        }
+        setGlassBackdropMode(context, nextMode)
+    }
+
+    fun setBlurOnlyBehindQsCard(context: Context, enabled: Boolean) {
+        _blurOnlyBehindQsCard.value = enabled
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_BLUR_ONLY_BEHIND_QS_CARD, enabled).apply()
+    }
+
+    fun setEnableNotificationBlur(context: Context, enabled: Boolean) {
+        _enableNotificationBlur.value = enabled
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_ENABLE_NOTIFICATION_BLUR, enabled).apply()
+    }
+
+    fun setContainerBlurRadiusDp(context: Context, radiusDp: Float) {
+        val clamped = radiusDp.coerceIn(0f, 60f)
+        _containerBlurRadiusDp.value = clamped
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putFloat(KEY_CONTAINER_BLUR_SENSITIVITY_DP, clamped).apply()
+    }
+
+    fun setContainerBlurTransparency(context: Context, transparency: Float) {
+        val clamped = transparency.coerceIn(0f, 0.95f)
+        _containerBlurTransparency.value = clamped
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putFloat(KEY_CONTAINER_BLUR_TRANSPARENCY, clamped).apply()
+    }
+
+    fun setGlassPerformanceMode(context: Context, enabled: Boolean) {
+        _glassPerformanceMode.value = enabled
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_GLASS_PERFORMANCE_MODE, enabled).apply()
+    }
+
+    fun setInvisibleStatusBarTrigger(context: Context, enabled: Boolean) {
+        _invisibleStatusBarTrigger.value = enabled
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_INVISIBLE_STATUS_BAR_TRIGGER, enabled).apply()
+    }
+
+    fun setForceImmersiveTrigger(context: Context, enabled: Boolean) {
+        _forceImmersiveTrigger.value = enabled
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_FORCE_IMMERSIVE_TRIGGER, enabled).apply()
+    }
+
+    fun setOverrideSystemQs(context: Context, enabled: Boolean) {
+        _overrideSystemQs.value = enabled
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_OVERRIDE_SYSTEM_QS, enabled).apply()
+    }
+
+    fun setStrictShadeDetection(context: Context, enabled: Boolean) {
+        _strictShadeDetection.value = enabled
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_STRICT_SHADE_DETECTION, enabled).apply()
+    }
+
+    fun setAutoSystemPanelClosing(context: Context, enabled: Boolean) {
+        _autoSystemPanelClosing.value = enabled
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_AUTO_SYSTEM_PANEL_CLOSING, enabled).apply()
+    }
+
+    fun setDetectorCooldownMs(context: Context, ms: Int) {
+        val clamped = ms.coerceIn(10, 1000)
+        _detectorCooldownMs.value = clamped
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putInt(KEY_DETECTOR_COOLDOWN_MS, clamped).apply()
+    }
+
+    fun setPanelReplacementDelayMs(context: Context, ms: Int) {
+        val clamped = ms.coerceIn(0, 1000)
+        _panelReplacementDelayMs.value = clamped
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putInt(KEY_PANEL_REPLACEMENT_DELAY_MS, clamped).apply()
+    }
+
+    fun addStockShadeWhitelistPackage(context: Context, pkg: String) {
+        val trimmed = pkg.trim().lowercase()
+        if (trimmed.isEmpty()) return
+        val newSet = _stockShadeWhitelist.value + trimmed
+        _stockShadeWhitelist.value = newSet
+        saveWhitelist(context, newSet)
+    }
+
+    fun removeStockShadeWhitelistPackage(context: Context, pkg: String) {
+        val newSet = _stockShadeWhitelist.value - pkg
+        _stockShadeWhitelist.value = newSet
+        saveWhitelist(context, newSet)
+    }
+
+    fun addCustomBlacklistPackage(context: Context, pkg: String) {
+        val trimmed = pkg.trim()
+        if (trimmed.isEmpty()) return
+        val newSet = _customBlacklistPackages.value + trimmed
+        _customBlacklistPackages.value = newSet
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putStringSet(KEY_CUSTOM_BLACKLIST_PACKAGES, newSet).apply()
+    }
+
+    fun removeCustomBlacklistPackage(context: Context, pkg: String) {
+        val newSet = _customBlacklistPackages.value - pkg
+        _customBlacklistPackages.value = newSet
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putStringSet(KEY_CUSTOM_BLACKLIST_PACKAGES, newSet).apply()
+    }
+
+    fun addCustomBlacklistClass(context: Context, cls: String) {
+        val trimmed = cls.trim()
+        if (trimmed.isEmpty()) return
+        val newSet = _customBlacklistClasses.value + trimmed
+        _customBlacklistClasses.value = newSet
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putStringSet(KEY_CUSTOM_BLACKLIST_CLASSES, newSet).apply()
+    }
+
+    fun removeCustomBlacklistClass(context: Context, cls: String) {
+        val newSet = _customBlacklistClasses.value - cls
+        _customBlacklistClasses.value = newSet
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putStringSet(KEY_CUSTOM_BLACKLIST_CLASSES, newSet).apply()
+    }
+
+    fun setStockShadeWhitelist(context: Context, packages: Set<String>) {
+        _stockShadeWhitelist.value = packages
+        saveWhitelist(context, packages)
+    }
+
+    private fun saveWhitelist(context: Context, packages: Set<String>) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putStringSet(KEY_STOCK_SHADE_WHITELIST, packages).apply()
+    }
+
+    fun setEnableHeadsUpOverlay(context: Context, enabled: Boolean) {
+        _enableHeadsUpOverlay.value = enabled
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_ENABLE_HEADS_UP_OVERLAY, enabled).apply()
+
+        // When custom heads-up overlay is turned off, if system heads-up is enabled in prefs, ensure system heads-up is active
+        if (!enabled && _enableSystemHeadsUp.value) {
+            setEnableSystemHeadsUp(context, true)
+        }
+    }
+
+    fun setEnableSystemHeadsUp(context: Context, enabled: Boolean) {
+        _enableSystemHeadsUp.value = enabled
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_ENABLE_SYSTEM_HEADS_UP, enabled).apply()
+
+        val nativeMgr = com.example.system.NativeTileManager.instance
+        if (nativeMgr != null) {
+            nativeMgr.setHeadsUpEnabled(enabled)
+        } else {
+            val valInt = if (enabled) 1 else 0
+            try {
+                Settings.Global.putInt(context.contentResolver, "heads_up_notifications_enabled", valInt)
+            } catch (_: Exception) {}
+
+            val engine = com.example.system.NativeTileManager.instance?.privilegeEngine
+                ?: com.example.system.PrivilegeEngine.getShared(context)
+            if (engine.currentMode.value != com.example.model.PrivilegeMode.STANDARD) {
+                val cmd = "settings put global heads_up_notifications_enabled $valInt"
+                CoroutineScope(Dispatchers.IO).launch {
+                    engine.executeCommand(cmd)
+                }
+            }
+        }
+    }
+
+    fun setHeadsUpTimeoutSeconds(context: Context, seconds: Int) {
+        val clamped = seconds.coerceIn(2, 10)
+        _headsUpTimeoutSeconds.value = clamped
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putInt(KEY_HEADS_UP_TIMEOUT_SECONDS, clamped).apply()
+    }
+
+    fun setHeadsUpEdgeToEdge(context: Context, enabled: Boolean) {
+        _headsUpEdgeToEdge.value = enabled
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_HEADS_UP_EDGE_TO_EDGE, enabled).apply()
+    }
+
+    fun setHeadsUpCornerRadius(context: Context, radius: Int) {
+        val clamped = radius.coerceIn(0, 24)
+        _headsUpCornerRadius.value = clamped
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putInt(KEY_HEADS_UP_CORNER_RADIUS, clamped).apply()
+    }
+
+    fun setHeadsUpElevation(context: Context, elevation: Int) {
+        val clamped = elevation.coerceIn(0, 24)
+        _headsUpElevation.value = clamped
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putInt(KEY_HEADS_UP_ELEVATION, clamped).apply()
+    }
+
+    fun setHeadsUpTopMargin(context: Context, margin: Int) {
+        val clamped = margin.coerceIn(0, 24)
+        _headsUpTopMargin.value = clamped
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putInt(KEY_HEADS_UP_TOP_MARGIN, clamped).apply()
+    }
+
+    fun setHeadsUpSwipeUpAction(context: Context, action: HeadsUpAction) {
+        _headsUpSwipeUpAction.value = action
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putString(KEY_HEADS_UP_SWIPE_UP_ACTION, action.id).apply()
+    }
+
+    fun setHeadsUpSwipeDownAction(context: Context, action: HeadsUpAction) {
+        _headsUpSwipeDownAction.value = action
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putString(KEY_HEADS_UP_SWIPE_DOWN_ACTION, action.id).apply()
+    }
+
+    fun setHeadsUpSwipeLeftAction(context: Context, action: HeadsUpAction) {
+        _headsUpSwipeLeftAction.value = action
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putString(KEY_HEADS_UP_SWIPE_LEFT_ACTION, action.id).apply()
+    }
+
+    fun setHeadsUpSwipeRightAction(context: Context, action: HeadsUpAction) {
+        _headsUpSwipeRightAction.value = action
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putString(KEY_HEADS_UP_SWIPE_RIGHT_ACTION, action.id).apply()
+    }
+
+    fun setHeadsUpSingleTapAction(context: Context, action: HeadsUpAction) {
+        _headsUpSingleTapAction.value = action
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putString(KEY_HEADS_UP_SINGLE_TAP_ACTION, action.id).apply()
+    }
+
+    fun setHeadsUpDoubleTapAction(context: Context, action: HeadsUpAction) {
+        _headsUpDoubleTapAction.value = action
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putString(KEY_HEADS_UP_DOUBLE_TAP_ACTION, action.id).apply()
+    }
+
+    fun setHeadsUpLongPressAction(context: Context, action: HeadsUpAction) {
+        _headsUpLongPressAction.value = action
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putString(KEY_HEADS_UP_LONG_PRESS_ACTION, action.id).apply()
+    }
+
+    fun setHeadsUpSnoozeDurationMinutes(context: Context, minutes: Int) {
+        val clamped = minutes.coerceIn(1, 120)
+        _headsUpSnoozeDurationMinutes.value = clamped
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putInt(KEY_HEADS_UP_SNOOZE_DURATION_MINUTES, clamped).apply()
+    }
+
+    private const val KEY_SAVED_ACTIVE_TILE_IDS = "saved_active_tile_ids"
+
+    fun saveActiveTileIds(context: Context, ids: List<String>) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putString(KEY_SAVED_ACTIVE_TILE_IDS, ids.joinToString(",")).apply()
+    }
+
+    fun getSavedActiveTileIds(context: Context): List<String>? {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val saved = prefs.getString(KEY_SAVED_ACTIVE_TILE_IDS, null) ?: return null
+        return saved.split(",").filter { it.isNotBlank() }
+    }
+
+    fun setShowCustomHeaderImage(context: Context, enabled: Boolean) {
+        _showCustomHeaderImage.value = enabled
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putBoolean(KEY_SHOW_CUSTOM_HEADER_IMAGE, enabled)
+            .putBoolean(getStyleKey(KEY_SHOW_CUSTOM_HEADER_IMAGE), enabled)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setCustomHeaderImageUri(context: Context, uri: String) {
+        _customHeaderImageUri.value = uri
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(KEY_CUSTOM_HEADER_IMAGE_URI, uri)
+            .putString(getStyleKey(KEY_CUSTOM_HEADER_IMAGE_URI), uri)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setCustomHeaderImageTitle(context: Context, title: String) {
+        _customHeaderImageTitle.value = title
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(KEY_CUSTOM_HEADER_IMAGE_TITLE, title)
+            .putString(getStyleKey(KEY_CUSTOM_HEADER_IMAGE_TITLE), title)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setCustomHeaderImageHeight(context: Context, height: Float) {
+        _customHeaderImageHeight.value = height
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(KEY_CUSTOM_HEADER_IMAGE_HEIGHT, height)
+            .putFloat(getStyleKey(KEY_CUSTOM_HEADER_IMAGE_HEIGHT), height)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setCustomHeaderImageOpacity(context: Context, opacity: Float) {
+        _customHeaderImageOpacity.value = opacity
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(KEY_CUSTOM_HEADER_IMAGE_OPACITY, opacity)
+            .putFloat(getStyleKey(KEY_CUSTOM_HEADER_IMAGE_OPACITY), opacity)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setShowCustomHeaderMonetGradient(context: Context, enabled: Boolean) {
+        _showCustomHeaderMonetGradient.value = enabled
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putBoolean(KEY_SHOW_CUSTOM_HEADER_MONET_GRADIENT, enabled)
+            .putBoolean(getStyleKey(KEY_SHOW_CUSTOM_HEADER_MONET_GRADIENT), enabled)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setCustomHeaderMonetGradientHeight(context: Context, height: Float) {
+        _customHeaderMonetGradientHeight.value = height
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(KEY_CUSTOM_HEADER_MONET_GRADIENT_HEIGHT, height)
+            .putFloat(getStyleKey(KEY_CUSTOM_HEADER_MONET_GRADIENT_HEIGHT), height)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setShowMonetSurfaceBackground(context: Context, enabled: Boolean) {
+        _showMonetSurfaceBackground.value = enabled
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putBoolean(KEY_SHOW_MONET_SURFACE_BACKGROUND, enabled)
+            .putBoolean(getStyleKey(KEY_SHOW_MONET_SURFACE_BACKGROUND), enabled)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setMonetSurfaceTransparency(context: Context, transparency: Float) {
+        val clamped = transparency.coerceIn(0f, 0.95f)
+        _monetSurfaceTransparency.value = clamped
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(KEY_MONET_SURFACE_TRANSPARENCY, clamped)
+            .putFloat(getStyleKey(KEY_MONET_SURFACE_TRANSPARENCY), clamped)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setEnableGlassRefraction(context: Context, enabled: Boolean) {
+        val nextMode = when {
+            enabled -> GlassBackdropMode.LIQUID
+            _enableContainerBlur.value -> GlassBackdropMode.FROSTED
+            else -> GlassBackdropMode.OFF
+        }
+        setGlassBackdropMode(context, nextMode)
+    }
+
+    fun setGlassRefractionSensitivity(context: Context, sensitivity: Float) {
+        setRefractionStyleSensitivity(context, _refractionStyle.value, sensitivity)
+    }
+
+    fun setRefractionStyle(context: Context, style: RefractionStyle) {
+        _refractionStyle.value = style
+        val sens = _refractionStyleSensitivities.value[style] ?: style.defaultSensitivity
+        val scale = _refractionStyleScales.value[style] ?: style.defaultScale
+        val disp = _refractionStyleDispersions.value[style] ?: style.defaultDispersion
+        val customParam = _refractionStyleCustomParams.value[style] ?: style.defaultCustomParam
+        _glassRefractionSensitivity.value = sens
+        _glassRefractionScale.value = scale
+        _glassRefractionDispersion.value = disp
+        _glassRefractionCustomParam.value = customParam
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(KEY_REFRACTION_STYLE, style.id)
+            .putString(getStyleKey(KEY_REFRACTION_STYLE), style.id)
+            .putFloat(KEY_GLASS_REFRACTION_SENSITIVITY, sens)
+            .putFloat(getStyleKey(KEY_GLASS_REFRACTION_SENSITIVITY), sens)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setRefractionStyleSensitivity(context: Context, style: RefractionStyle, sensitivity: Float) {
+        val clamped = sensitivity.coerceIn(0.1f, 1.0f)
+        _refractionStyleSensitivities.value = _refractionStyleSensitivities.value + (style to clamped)
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val editor = prefs.edit()
+            .putFloat(refractionSensitivityKey(style), clamped)
+        if (style == _refractionStyle.value) {
+            _glassRefractionSensitivity.value = clamped
+            editor
+                .putFloat(KEY_GLASS_REFRACTION_SENSITIVITY, clamped)
+                .putFloat(getStyleKey(KEY_GLASS_REFRACTION_SENSITIVITY), clamped)
+                .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+        }
+        editor.apply()
+    }
+
+    fun setRefractionStyleScale(context: Context, style: RefractionStyle, scale: Float) {
+        val clamped = scale.coerceIn(0.1f, 1.0f)
+        _refractionStyleScales.value = _refractionStyleScales.value + (style to clamped)
+        if (style == _refractionStyle.value) {
+            _glassRefractionScale.value = clamped
+        }
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(refractionScaleKey(style), clamped)
+            .apply()
+    }
+
+    fun setRefractionStyleDispersion(context: Context, style: RefractionStyle, dispersion: Float) {
+        val clamped = dispersion.coerceIn(0.0f, 1.0f)
+        _refractionStyleDispersions.value = _refractionStyleDispersions.value + (style to clamped)
+        if (style == _refractionStyle.value) {
+            _glassRefractionDispersion.value = clamped
+        }
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(refractionDispersionKey(style), clamped)
+            .apply()
+    }
+
+    fun setRefractionStyleCustomParam(context: Context, style: RefractionStyle, value: Float) {
+        val clamped = value.coerceIn(0.0f, 1.0f)
+        _refractionStyleCustomParams.value = _refractionStyleCustomParams.value + (style to clamped)
+        if (style == _refractionStyle.value) {
+            _glassRefractionCustomParam.value = clamped
+        }
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(refractionCustomParamKey(style), clamped)
+            .apply()
+    }
+
+    fun setDiamondCrossedCut(context: Context, enabled: Boolean) {
+        _diamondCrossedCut.value = enabled
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putBoolean(KEY_DIAMOND_CROSSED_CUT, enabled)
+            .apply()
+    }
+
+    fun setDynamicRefraction(context: Context, enabled: Boolean) {
+        _dynamicRefraction.value = enabled
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putBoolean(KEY_DYNAMIC_REFRACTION, enabled)
+            .apply()
+    }
+
+    fun isDynamicRefractionActive(): Boolean = _dynamicRefraction.value
+
+    fun setShowHeaderComplications(context: Context, enabled: Boolean) {
+        _showHeaderComplications.value = enabled
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_SHOW_HEADER_COMPLICATIONS, enabled).apply()
+    }
+
+    fun setComplicationSublinePlacement(context: Context, placement: com.example.model.ComplicationSublinePlacement) {
+        _complicationSublinePlacement.value = placement
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putString(KEY_COMPLICATION_SUBLINE_PLACEMENT, placement.id).apply()
+    }
+
+    fun setCollapseExpandOptions(context: Context, enabled: Boolean) {
+        _collapseExpandOptions.value = enabled
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_COLLAPSE_EXPAND_OPTIONS, enabled).apply()
+    }
+
+    fun setCollapseExpandSubheaders(context: Context, enabled: Boolean) {
+        _collapseExpandSubheaders.value = enabled
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_COLLAPSE_EXPAND_SUBHEADERS, enabled).apply()
+    }
+
+    fun setSurfaceBgColorTertiary(context: Context, enabled: Boolean) {
+        _surfaceBgColorTertiary.value = enabled
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_ELEM_SURFACE_BG_TERTIARY, enabled).apply()
+    }
+
+    fun setPanelContainerColorTertiary(context: Context, enabled: Boolean) {
+        _panelContainerColorTertiary.value = enabled
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_ELEM_PANEL_CONTAINER_TERTIARY, enabled).apply()
+    }
+
+    fun setNotifContainerColorTertiary(context: Context, enabled: Boolean) {
+        _notifContainerColorTertiary.value = enabled
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_ELEM_NOTIF_CONTAINER_TERTIARY, enabled).apply()
+    }
+
+    fun setQsTilesColorTertiary(context: Context, enabled: Boolean) {
+        _qsTilesColorTertiary.value = enabled
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_ELEM_QS_TILES_TERTIARY, enabled).apply()
+    }
+
+    fun setSlidersColorTertiary(context: Context, enabled: Boolean) {
+        _slidersColorTertiary.value = enabled
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_ELEM_SLIDERS_TERTIARY, enabled).apply()
+    }
+
+    fun setMiscElementsColorTertiary(context: Context, enabled: Boolean) {
+        _miscElementsColorTertiary.value = enabled
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_ELEM_MISC_ELEMENTS_TERTIARY, enabled).apply()
+    }
+
+    fun setHeaderGradientColorTertiary(context: Context, enabled: Boolean) {
+        _headerGradientColorTertiary.value = enabled
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_ELEM_HEADER_GRADIENT_TERTIARY, enabled).apply()
+    }
+
+    fun setSurfaceBgHsb(context: Context, hue: Float, sat: Float, valFactor: Float) {
+        _surfaceBgHue.value = hue
+        _surfaceBgSat.value = sat
+        _surfaceBgVal.value = valFactor
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putFloat(KEY_ELEM_SURFACE_BG_HUE, hue).putFloat(KEY_ELEM_SURFACE_BG_SAT, sat).putFloat(KEY_ELEM_SURFACE_BG_VAL, valFactor).apply()
+    }
+
+    fun setPanelContainerHsb(context: Context, hue: Float, sat: Float, valFactor: Float) {
+        _panelContainerHue.value = hue
+        _panelContainerSat.value = sat
+        _panelContainerVal.value = valFactor
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putFloat(KEY_ELEM_PANEL_CONTAINER_HUE, hue).putFloat(KEY_ELEM_PANEL_CONTAINER_SAT, sat).putFloat(KEY_ELEM_PANEL_CONTAINER_VAL, valFactor).apply()
+    }
+
+    fun setHeaderGradientHsb(context: Context, hue: Float, sat: Float, valFactor: Float) {
+        _headerGradientHue.value = hue
+        _headerGradientSat.value = sat
+        _headerGradientVal.value = valFactor
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putFloat(KEY_ELEM_HEADER_GRADIENT_HUE, hue).putFloat(KEY_ELEM_HEADER_GRADIENT_SAT, sat).putFloat(KEY_ELEM_HEADER_GRADIENT_VAL, valFactor).apply()
+    }
+
+    fun setQsTilesHsb(context: Context, hue: Float, sat: Float, valFactor: Float) {
+        _qsTilesHue.value = hue
+        _qsTilesSat.value = sat
+        _qsTilesVal.value = valFactor
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putFloat(KEY_ELEM_QS_TILES_HUE, hue).putFloat(KEY_ELEM_QS_TILES_SAT, sat).putFloat(KEY_ELEM_QS_TILES_VAL, valFactor).apply()
+    }
+
+    fun setSlidersHsb(context: Context, hue: Float, sat: Float, valFactor: Float) {
+        _slidersHue.value = hue
+        _slidersSat.value = sat
+        _slidersVal.value = valFactor
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putFloat(KEY_ELEM_SLIDERS_HUE, hue).putFloat(KEY_ELEM_SLIDERS_SAT, sat).putFloat(KEY_ELEM_SLIDERS_VAL, valFactor).apply()
+    }
+
+    fun setMiscElementsHsb(context: Context, hue: Float, sat: Float, valFactor: Float) {
+        _miscElementsHue.value = hue
+        _miscElementsSat.value = sat
+        _miscElementsVal.value = valFactor
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putFloat(KEY_ELEM_MISC_ELEMENTS_HUE, hue).putFloat(KEY_ELEM_MISC_ELEMENTS_SAT, sat).putFloat(KEY_ELEM_MISC_ELEMENTS_VAL, valFactor).apply()
+    }
+
+    fun setDisableMonetNotifText(context: Context, enabled: Boolean) {
+        _disableMonetNotifText.value = enabled
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_DISABLE_MONET_NOTIF_TEXT, enabled).apply()
+    }
+
+    fun setSurfaceBgColorTertiary(context: Context, isDark: Boolean, enabled: Boolean) {
+        val mode = if (enabled) ComplicationArcMonetMode.TERTIARY else ComplicationArcMonetMode.DEFAULT
+        if (isDark) {
+            _surfaceBgColorTertiaryDark.value = enabled
+            _surfaceBgColorModeDark.value = mode
+        } else {
+            _surfaceBgColorTertiaryLight.value = enabled
+            _surfaceBgColorModeLight.value = mode
+        }
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putBoolean(if (isDark) KEY_ELEM_SURFACE_BG_TERTIARY_DARK else KEY_ELEM_SURFACE_BG_TERTIARY_LIGHT, enabled)
+            .putString(if (isDark) KEY_ELEM_SURFACE_BG_MODE_DARK else KEY_ELEM_SURFACE_BG_MODE_LIGHT, mode.id)
+            .apply()
+    }
+
+    fun setPanelContainerColorTertiary(context: Context, isDark: Boolean, enabled: Boolean) {
+        val mode = if (enabled) ComplicationArcMonetMode.TERTIARY else ComplicationArcMonetMode.DEFAULT
+        if (isDark) {
+            _panelContainerColorTertiaryDark.value = enabled
+            _panelContainerColorModeDark.value = mode
+        } else {
+            _panelContainerColorTertiaryLight.value = enabled
+            _panelContainerColorModeLight.value = mode
+        }
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putBoolean(if (isDark) KEY_ELEM_PANEL_CONTAINER_TERTIARY_DARK else KEY_ELEM_PANEL_CONTAINER_TERTIARY_LIGHT, enabled)
+            .putString(if (isDark) KEY_ELEM_PANEL_CONTAINER_MODE_DARK else KEY_ELEM_PANEL_CONTAINER_MODE_LIGHT, mode.id)
+            .apply()
+    }
+
+    fun setHeaderGradientColorTertiary(context: Context, isDark: Boolean, enabled: Boolean) {
+        _headerGradientColorTertiary.value = enabled
+        val mode = if (enabled) ComplicationArcMonetMode.TERTIARY else ComplicationArcMonetMode.PRIMARY
+        if (isDark) {
+            _headerGradientColorTertiaryDark.value = enabled
+            _headerGradientColorModeDark.value = mode
+        } else {
+            _headerGradientColorTertiaryLight.value = enabled
+            _headerGradientColorModeLight.value = mode
+        }
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_ELEM_HEADER_GRADIENT_TERTIARY, enabled)
+            .putBoolean(if (isDark) KEY_ELEM_HEADER_GRADIENT_TERTIARY_DARK else KEY_ELEM_HEADER_GRADIENT_TERTIARY_LIGHT, enabled)
+            .putString(if (isDark) KEY_ELEM_HEADER_GRADIENT_MODE_DARK else KEY_ELEM_HEADER_GRADIENT_MODE_LIGHT, mode.id)
+            .apply()
+    }
+
+    fun setQsTilesColorTertiary(context: Context, isDark: Boolean, enabled: Boolean) {
+        val mode = if (enabled) ComplicationArcMonetMode.TERTIARY else ComplicationArcMonetMode.PRIMARY
+        if (isDark) {
+            _qsTilesColorTertiaryDark.value = enabled
+            _qsTilesColorModeDark.value = mode
+        } else {
+            _qsTilesColorTertiaryLight.value = enabled
+            _qsTilesColorModeLight.value = mode
+        }
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putBoolean(if (isDark) KEY_ELEM_QS_TILES_TERTIARY_DARK else KEY_ELEM_QS_TILES_TERTIARY_LIGHT, enabled)
+            .putString(if (isDark) KEY_ELEM_QS_TILES_MODE_DARK else KEY_ELEM_QS_TILES_MODE_LIGHT, mode.id)
+            .apply()
+    }
+
+    fun setInactiveTilesColorTertiary(context: Context, isDark: Boolean, enabled: Boolean) {
+        val curPrimary = if (isDark) _inactiveTilesColorPrimaryDark.value else _inactiveTilesColorPrimaryLight.value
+        val mode = when {
+            enabled -> ComplicationArcMonetMode.TERTIARY
+            curPrimary -> ComplicationArcMonetMode.PRIMARY
+            else -> ComplicationArcMonetMode.DEFAULT
+        }
+        if (isDark) {
+            _inactiveTilesColorTertiaryDark.value = enabled
+            _inactiveTilesColorModeDark.value = mode
+        } else {
+            _inactiveTilesColorTertiaryLight.value = enabled
+            _inactiveTilesColorModeLight.value = mode
+        }
+        _inactiveTilesColorTertiary.value = enabled
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putBoolean(if (isDark) KEY_ELEM_INACTIVE_TILES_TERTIARY_DARK else KEY_ELEM_INACTIVE_TILES_TERTIARY_LIGHT, enabled)
+            .putString(if (isDark) KEY_ELEM_INACTIVE_TILES_MODE_DARK else KEY_ELEM_INACTIVE_TILES_MODE_LIGHT, mode.id)
+            .apply()
+    }
+
+    fun setInactiveTilesColorPrimary(context: Context, isDark: Boolean, enabled: Boolean) {
+        val curTertiary = if (isDark) _inactiveTilesColorTertiaryDark.value else _inactiveTilesColorTertiaryLight.value
+        val mode = when {
+            enabled -> ComplicationArcMonetMode.PRIMARY
+            curTertiary -> ComplicationArcMonetMode.TERTIARY
+            else -> ComplicationArcMonetMode.DEFAULT
+        }
+        if (isDark) {
+            _inactiveTilesColorPrimaryDark.value = enabled
+            _inactiveTilesColorModeDark.value = mode
+        } else {
+            _inactiveTilesColorPrimaryLight.value = enabled
+            _inactiveTilesColorModeLight.value = mode
+        }
+        _inactiveTilesColorPrimary.value = enabled
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putBoolean(if (isDark) KEY_ELEM_INACTIVE_TILES_PRIMARY_DARK else KEY_ELEM_INACTIVE_TILES_PRIMARY_LIGHT, enabled)
+            .putString(if (isDark) KEY_ELEM_INACTIVE_TILES_MODE_DARK else KEY_ELEM_INACTIVE_TILES_MODE_LIGHT, mode.id)
+            .apply()
+    }
+
+    fun setSlidersColorTertiary(context: Context, isDark: Boolean, enabled: Boolean) {
+        val mode = if (enabled) ComplicationArcMonetMode.TERTIARY else ComplicationArcMonetMode.PRIMARY
+        if (isDark) {
+            _slidersColorTertiaryDark.value = enabled
+            _slidersColorModeDark.value = mode
+        } else {
+            _slidersColorTertiaryLight.value = enabled
+            _slidersColorModeLight.value = mode
+        }
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putBoolean(if (isDark) KEY_ELEM_SLIDERS_TERTIARY_DARK else KEY_ELEM_SLIDERS_TERTIARY_LIGHT, enabled)
+            .putString(if (isDark) KEY_ELEM_SLIDERS_MODE_DARK else KEY_ELEM_SLIDERS_MODE_LIGHT, mode.id)
+            .apply()
+    }
+
+    fun setMiscElementsColorTertiary(context: Context, isDark: Boolean, enabled: Boolean) {
+        _miscElementsColorTertiary.value = enabled
+        val mode = if (enabled) ComplicationArcMonetMode.TERTIARY else ComplicationArcMonetMode.PRIMARY
+        if (isDark) {
+            _miscElementsColorTertiaryDark.value = enabled
+            _miscElementsColorModeDark.value = mode
+        } else {
+            _miscElementsColorTertiaryLight.value = enabled
+            _miscElementsColorModeLight.value = mode
+        }
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_ELEM_MISC_ELEMENTS_TERTIARY, enabled)
+            .putBoolean(if (isDark) KEY_ELEM_MISC_ELEMENTS_TERTIARY_DARK else KEY_ELEM_MISC_ELEMENTS_TERTIARY_LIGHT, enabled)
+            .putString(if (isDark) KEY_ELEM_MISC_ELEMENTS_MODE_DARK else KEY_ELEM_MISC_ELEMENTS_MODE_LIGHT, mode.id)
+            .apply()
+    }
+
+    fun setClearAllColorTertiary(context: Context, isDark: Boolean, enabled: Boolean) {
+        _clearAllColorTertiary.value = enabled
+        val mode = if (enabled) ComplicationArcMonetMode.TERTIARY else ComplicationArcMonetMode.PRIMARY
+        if (isDark) {
+            _clearAllColorTertiaryDark.value = enabled
+            _clearAllColorModeDark.value = mode
+        } else {
+            _clearAllColorTertiaryLight.value = enabled
+            _clearAllColorModeLight.value = mode
+        }
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_ELEM_CLEAR_ALL_TERTIARY, enabled)
+            .putBoolean(if (isDark) KEY_ELEM_CLEAR_ALL_TERTIARY_DARK else KEY_ELEM_CLEAR_ALL_TERTIARY_LIGHT, enabled)
+            .putString(if (isDark) KEY_ELEM_CLEAR_ALL_MODE_DARK else KEY_ELEM_CLEAR_ALL_MODE_LIGHT, mode.id)
+            .apply()
+    }
+
+    fun setSurfaceBgColorMode(context: Context, isDark: Boolean, mode: ComplicationArcMonetMode) {
+        val isTertiary = mode == ComplicationArcMonetMode.TERTIARY
+        if (isDark) {
+            _surfaceBgColorModeDark.value = mode
+            _surfaceBgColorTertiaryDark.value = isTertiary
+        } else {
+            _surfaceBgColorModeLight.value = mode
+            _surfaceBgColorTertiaryLight.value = isTertiary
+        }
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(if (isDark) KEY_ELEM_SURFACE_BG_MODE_DARK else KEY_ELEM_SURFACE_BG_MODE_LIGHT, mode.id)
+            .putBoolean(if (isDark) KEY_ELEM_SURFACE_BG_TERTIARY_DARK else KEY_ELEM_SURFACE_BG_TERTIARY_LIGHT, isTertiary)
+            .apply()
+    }
+
+    fun setPanelContainerColorMode(context: Context, isDark: Boolean, mode: ComplicationArcMonetMode) {
+        val isTertiary = mode == ComplicationArcMonetMode.TERTIARY
+        if (isDark) {
+            _panelContainerColorModeDark.value = mode
+            _panelContainerColorTertiaryDark.value = isTertiary
+        } else {
+            _panelContainerColorModeLight.value = mode
+            _panelContainerColorTertiaryLight.value = isTertiary
+        }
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(if (isDark) KEY_ELEM_PANEL_CONTAINER_MODE_DARK else KEY_ELEM_PANEL_CONTAINER_MODE_LIGHT, mode.id)
+            .putBoolean(if (isDark) KEY_ELEM_PANEL_CONTAINER_TERTIARY_DARK else KEY_ELEM_PANEL_CONTAINER_TERTIARY_LIGHT, isTertiary)
+            .apply()
+    }
+
+    fun setHeaderGradientColorMode(context: Context, isDark: Boolean, mode: ComplicationArcMonetMode) {
+        val isTertiary = mode == ComplicationArcMonetMode.TERTIARY
+        _headerGradientColorTertiary.value = isTertiary
+        if (isDark) {
+            _headerGradientColorModeDark.value = mode
+            _headerGradientColorTertiaryDark.value = isTertiary
+        } else {
+            _headerGradientColorModeLight.value = mode
+            _headerGradientColorTertiaryLight.value = isTertiary
+        }
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(if (isDark) KEY_ELEM_HEADER_GRADIENT_MODE_DARK else KEY_ELEM_HEADER_GRADIENT_MODE_LIGHT, mode.id)
+            .putBoolean(if (isDark) KEY_ELEM_HEADER_GRADIENT_TERTIARY_DARK else KEY_ELEM_HEADER_GRADIENT_TERTIARY_LIGHT, isTertiary)
+            .putBoolean(KEY_ELEM_HEADER_GRADIENT_TERTIARY, isTertiary)
+            .apply()
+    }
+
+    fun setQsTilesColorMode(context: Context, isDark: Boolean, mode: ComplicationArcMonetMode) {
+        val isTertiary = mode == ComplicationArcMonetMode.TERTIARY
+        _qsTilesColorTertiary.value = isTertiary
+        if (isDark) {
+            _qsTilesColorModeDark.value = mode
+            _qsTilesColorTertiaryDark.value = isTertiary
+        } else {
+            _qsTilesColorModeLight.value = mode
+            _qsTilesColorTertiaryLight.value = isTertiary
+        }
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(if (isDark) KEY_ELEM_QS_TILES_MODE_DARK else KEY_ELEM_QS_TILES_MODE_LIGHT, mode.id)
+            .putBoolean(if (isDark) KEY_ELEM_QS_TILES_TERTIARY_DARK else KEY_ELEM_QS_TILES_TERTIARY_LIGHT, isTertiary)
+            .putBoolean(KEY_ELEM_QS_TILES_TERTIARY, isTertiary)
+            .apply()
+    }
+
+    fun setInactiveTilesColorMode(context: Context, isDark: Boolean, mode: ComplicationArcMonetMode) {
+        val isPrimary = mode == ComplicationArcMonetMode.PRIMARY
+        val isTertiary = mode == ComplicationArcMonetMode.TERTIARY
+        _inactiveTilesColorPrimary.value = isPrimary
+        _inactiveTilesColorTertiary.value = isTertiary
+        if (isDark) {
+            _inactiveTilesColorModeDark.value = mode
+            _inactiveTilesColorPrimaryDark.value = isPrimary
+            _inactiveTilesColorTertiaryDark.value = isTertiary
+        } else {
+            _inactiveTilesColorModeLight.value = mode
+            _inactiveTilesColorPrimaryLight.value = isPrimary
+            _inactiveTilesColorTertiaryLight.value = isTertiary
+        }
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(if (isDark) KEY_ELEM_INACTIVE_TILES_MODE_DARK else KEY_ELEM_INACTIVE_TILES_MODE_LIGHT, mode.id)
+            .putBoolean(if (isDark) KEY_ELEM_INACTIVE_TILES_PRIMARY_DARK else KEY_ELEM_INACTIVE_TILES_PRIMARY_LIGHT, isPrimary)
+            .putBoolean(if (isDark) KEY_ELEM_INACTIVE_TILES_TERTIARY_DARK else KEY_ELEM_INACTIVE_TILES_TERTIARY_LIGHT, isTertiary)
+            .apply()
+    }
+
+    fun setSlidersColorMode(context: Context, isDark: Boolean, mode: ComplicationArcMonetMode) {
+        val isTertiary = mode == ComplicationArcMonetMode.TERTIARY
+        _slidersColorTertiary.value = isTertiary
+        if (isDark) {
+            _slidersColorModeDark.value = mode
+            _slidersColorTertiaryDark.value = isTertiary
+        } else {
+            _slidersColorModeLight.value = mode
+            _slidersColorTertiaryLight.value = isTertiary
+        }
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(if (isDark) KEY_ELEM_SLIDERS_MODE_DARK else KEY_ELEM_SLIDERS_MODE_LIGHT, mode.id)
+            .putBoolean(if (isDark) KEY_ELEM_SLIDERS_TERTIARY_DARK else KEY_ELEM_SLIDERS_TERTIARY_LIGHT, isTertiary)
+            .putBoolean(KEY_ELEM_SLIDERS_TERTIARY, isTertiary)
+            .apply()
+    }
+
+    fun setMiscElementsColorMode(context: Context, isDark: Boolean, mode: ComplicationArcMonetMode) {
+        val isTertiary = mode == ComplicationArcMonetMode.TERTIARY
+        _miscElementsColorTertiary.value = isTertiary
+        if (isDark) {
+            _miscElementsColorModeDark.value = mode
+            _miscElementsColorTertiaryDark.value = isTertiary
+        } else {
+            _miscElementsColorModeLight.value = mode
+            _miscElementsColorTertiaryLight.value = isTertiary
+        }
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(if (isDark) KEY_ELEM_MISC_ELEMENTS_MODE_DARK else KEY_ELEM_MISC_ELEMENTS_MODE_LIGHT, mode.id)
+            .putBoolean(if (isDark) KEY_ELEM_MISC_ELEMENTS_TERTIARY_DARK else KEY_ELEM_MISC_ELEMENTS_TERTIARY_LIGHT, isTertiary)
+            .putBoolean(KEY_ELEM_MISC_ELEMENTS_TERTIARY, isTertiary)
+            .apply()
+    }
+
+    fun setClearAllColorMode(context: Context, isDark: Boolean, mode: ComplicationArcMonetMode) {
+        val isTertiary = mode == ComplicationArcMonetMode.TERTIARY
+        _clearAllColorTertiary.value = isTertiary
+        if (isDark) {
+            _clearAllColorModeDark.value = mode
+            _clearAllColorTertiaryDark.value = isTertiary
+        } else {
+            _clearAllColorModeLight.value = mode
+            _clearAllColorTertiaryLight.value = isTertiary
+        }
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString(if (isDark) KEY_ELEM_CLEAR_ALL_MODE_DARK else KEY_ELEM_CLEAR_ALL_MODE_LIGHT, mode.id)
+            .putBoolean(if (isDark) KEY_ELEM_CLEAR_ALL_TERTIARY_DARK else KEY_ELEM_CLEAR_ALL_TERTIARY_LIGHT, isTertiary)
+            .putBoolean(KEY_ELEM_CLEAR_ALL_TERTIARY, isTertiary)
+            .apply()
+    }
+
+    fun setSurfaceBgHsb(context: Context, isDark: Boolean, hue: Float, sat: Float, valFactor: Float) {
+        if (isDark) {
+            _surfaceBgHueDark.value = hue
+            _surfaceBgSatDark.value = sat
+            _surfaceBgValDark.value = valFactor
+        } else {
+            _surfaceBgHueLight.value = hue
+            _surfaceBgSatLight.value = sat
+            _surfaceBgValLight.value = valFactor
+        }
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(if (isDark) KEY_ELEM_SURFACE_BG_HUE_DARK else KEY_ELEM_SURFACE_BG_HUE_LIGHT, hue)
+            .putFloat(if (isDark) KEY_ELEM_SURFACE_BG_SAT_DARK else KEY_ELEM_SURFACE_BG_SAT_LIGHT, sat)
+            .putFloat(if (isDark) KEY_ELEM_SURFACE_BG_VAL_DARK else KEY_ELEM_SURFACE_BG_VAL_LIGHT, valFactor)
+            .apply()
+    }
+
+    fun setPanelContainerHsb(context: Context, isDark: Boolean, hue: Float, sat: Float, valFactor: Float) {
+        if (isDark) {
+            _panelContainerHueDark.value = hue
+            _panelContainerSatDark.value = sat
+            _panelContainerValDark.value = valFactor
+        } else {
+            _panelContainerHueLight.value = hue
+            _panelContainerSatLight.value = sat
+            _panelContainerValLight.value = valFactor
+        }
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(if (isDark) KEY_ELEM_PANEL_CONTAINER_HUE_DARK else KEY_ELEM_PANEL_CONTAINER_HUE_LIGHT, hue)
+            .putFloat(if (isDark) KEY_ELEM_PANEL_CONTAINER_SAT_DARK else KEY_ELEM_PANEL_CONTAINER_SAT_LIGHT, sat)
+            .putFloat(if (isDark) KEY_ELEM_PANEL_CONTAINER_VAL_DARK else KEY_ELEM_PANEL_CONTAINER_VAL_LIGHT, valFactor)
+            .apply()
+    }
+
+    fun setHeaderGradientHsb(context: Context, isDark: Boolean, hue: Float, sat: Float, valFactor: Float) {
+        if (isDark) {
+            _headerGradientHueDark.value = hue
+            _headerGradientSatDark.value = sat
+            _headerGradientValDark.value = valFactor
+        } else {
+            _headerGradientHueLight.value = hue
+            _headerGradientSatLight.value = sat
+            _headerGradientValLight.value = valFactor
+        }
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(if (isDark) KEY_ELEM_HEADER_GRADIENT_HUE_DARK else KEY_ELEM_HEADER_GRADIENT_HUE_LIGHT, hue)
+            .putFloat(if (isDark) KEY_ELEM_HEADER_GRADIENT_SAT_DARK else KEY_ELEM_HEADER_GRADIENT_SAT_LIGHT, sat)
+            .putFloat(if (isDark) KEY_ELEM_HEADER_GRADIENT_VAL_DARK else KEY_ELEM_HEADER_GRADIENT_VAL_LIGHT, valFactor)
+            .apply()
+    }
+
+    fun setQsTilesHsb(context: Context, isDark: Boolean, hue: Float, sat: Float, valFactor: Float) {
+        if (isDark) {
+            _qsTilesHueDark.value = hue
+            _qsTilesSatDark.value = sat
+            _qsTilesValDark.value = valFactor
+        } else {
+            _qsTilesHueLight.value = hue
+            _qsTilesSatLight.value = sat
+            _qsTilesValLight.value = valFactor
+        }
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(if (isDark) KEY_ELEM_QS_TILES_HUE_DARK else KEY_ELEM_QS_TILES_HUE_LIGHT, hue)
+            .putFloat(if (isDark) KEY_ELEM_QS_TILES_SAT_DARK else KEY_ELEM_QS_TILES_SAT_LIGHT, sat)
+            .putFloat(if (isDark) KEY_ELEM_QS_TILES_VAL_DARK else KEY_ELEM_QS_TILES_VAL_LIGHT, valFactor)
+            .apply()
+    }
+
+    fun setInactiveTilesHsb(context: Context, isDark: Boolean, hue: Float, sat: Float, valFactor: Float) {
+        if (isDark) {
+            _inactiveTilesHueDark.value = hue
+            _inactiveTilesSatDark.value = sat
+            _inactiveTilesValDark.value = valFactor
+        } else {
+            _inactiveTilesHueLight.value = hue
+            _inactiveTilesSatLight.value = sat
+            _inactiveTilesValLight.value = valFactor
+        }
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(if (isDark) KEY_ELEM_INACTIVE_TILES_HUE_DARK else KEY_ELEM_INACTIVE_TILES_HUE_LIGHT, hue)
+            .putFloat(if (isDark) KEY_ELEM_INACTIVE_TILES_SAT_DARK else KEY_ELEM_INACTIVE_TILES_SAT_LIGHT, sat)
+            .putFloat(if (isDark) KEY_ELEM_INACTIVE_TILES_VAL_DARK else KEY_ELEM_INACTIVE_TILES_VAL_LIGHT, valFactor)
+            .apply()
+    }
+
+    fun setSlidersHsb(context: Context, isDark: Boolean, hue: Float, sat: Float, valFactor: Float) {
+        if (isDark) {
+            _slidersHueDark.value = hue
+            _slidersSatDark.value = sat
+            _slidersValDark.value = valFactor
+        } else {
+            _slidersHueLight.value = hue
+            _slidersSatLight.value = sat
+            _slidersValLight.value = valFactor
+        }
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(if (isDark) KEY_ELEM_SLIDERS_HUE_DARK else KEY_ELEM_SLIDERS_HUE_LIGHT, hue)
+            .putFloat(if (isDark) KEY_ELEM_SLIDERS_SAT_DARK else KEY_ELEM_SLIDERS_SAT_LIGHT, sat)
+            .putFloat(if (isDark) KEY_ELEM_SLIDERS_VAL_DARK else KEY_ELEM_SLIDERS_VAL_LIGHT, valFactor)
+            .apply()
+    }
+
+    fun setMiscElementsHsb(context: Context, isDark: Boolean, hue: Float, sat: Float, valFactor: Float) {
+        if (isDark) {
+            _miscElementsHueDark.value = hue
+            _miscElementsSatDark.value = sat
+            _miscElementsValDark.value = valFactor
+        } else {
+            _miscElementsHueLight.value = hue
+            _miscElementsSatLight.value = sat
+            _miscElementsValLight.value = valFactor
+        }
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(if (isDark) KEY_ELEM_MISC_ELEMENTS_HUE_DARK else KEY_ELEM_MISC_ELEMENTS_HUE_LIGHT, hue)
+            .putFloat(if (isDark) KEY_ELEM_MISC_ELEMENTS_SAT_DARK else KEY_ELEM_MISC_ELEMENTS_SAT_LIGHT, sat)
+            .putFloat(if (isDark) KEY_ELEM_MISC_ELEMENTS_VAL_DARK else KEY_ELEM_MISC_ELEMENTS_VAL_LIGHT, valFactor)
+            .apply()
+    }
+
+    fun setClearAllHsb(context: Context, isDark: Boolean, hue: Float, sat: Float, valFactor: Float) {
+        if (isDark) {
+            _clearAllHueDark.value = hue
+            _clearAllSatDark.value = sat
+            _clearAllValDark.value = valFactor
+        } else {
+            _clearAllHueLight.value = hue
+            _clearAllSatLight.value = sat
+            _clearAllValLight.value = valFactor
+        }
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(if (isDark) KEY_ELEM_CLEAR_ALL_HUE_DARK else KEY_ELEM_CLEAR_ALL_HUE_LIGHT, hue)
+            .putFloat(if (isDark) KEY_ELEM_CLEAR_ALL_SAT_DARK else KEY_ELEM_CLEAR_ALL_SAT_LIGHT, sat)
+            .putFloat(if (isDark) KEY_ELEM_CLEAR_ALL_VAL_DARK else KEY_ELEM_CLEAR_ALL_VAL_LIGHT, valFactor)
+            .apply()
+    }
+
+    fun getSurfaceBgColorTertiary(isDark: Boolean): StateFlow<Boolean> = if (isDark) surfaceBgColorTertiaryDark else surfaceBgColorTertiaryLight
+    fun getPanelContainerColorTertiary(isDark: Boolean): StateFlow<Boolean> = if (isDark) panelContainerColorTertiaryDark else panelContainerColorTertiaryLight
+    fun getHeaderGradientColorTertiary(isDark: Boolean): StateFlow<Boolean> = if (isDark) headerGradientColorTertiaryDark else headerGradientColorTertiaryLight
+    fun getQsTilesColorTertiary(isDark: Boolean): StateFlow<Boolean> = if (isDark) qsTilesColorTertiaryDark else qsTilesColorTertiaryLight
+    fun getInactiveTilesColorTertiary(isDark: Boolean): StateFlow<Boolean> = if (isDark) inactiveTilesColorTertiaryDark else inactiveTilesColorTertiaryLight
+    fun getInactiveTilesColorPrimary(isDark: Boolean): StateFlow<Boolean> = if (isDark) inactiveTilesColorPrimaryDark else inactiveTilesColorPrimaryLight
+    fun getSlidersColorTertiary(isDark: Boolean): StateFlow<Boolean> = if (isDark) slidersColorTertiaryDark else slidersColorTertiaryLight
+    fun getMiscElementsColorTertiary(isDark: Boolean): StateFlow<Boolean> = if (isDark) miscElementsColorTertiaryDark else miscElementsColorTertiaryLight
+    fun getClearAllColorTertiary(isDark: Boolean): StateFlow<Boolean> = if (isDark) clearAllColorTertiaryDark else clearAllColorTertiaryLight
+
+    fun getSurfaceBgColorMode(isDark: Boolean): StateFlow<ComplicationArcMonetMode> = if (isDark) surfaceBgColorModeDark else surfaceBgColorModeLight
+    fun getPanelContainerColorMode(isDark: Boolean): StateFlow<ComplicationArcMonetMode> = if (isDark) panelContainerColorModeDark else panelContainerColorModeLight
+    fun getHeaderGradientColorMode(isDark: Boolean): StateFlow<ComplicationArcMonetMode> = if (isDark) headerGradientColorModeDark else headerGradientColorModeLight
+    fun getQsTilesColorMode(isDark: Boolean): StateFlow<ComplicationArcMonetMode> = if (isDark) qsTilesColorModeDark else qsTilesColorModeLight
+    fun getInactiveTilesColorMode(isDark: Boolean): StateFlow<ComplicationArcMonetMode> = if (isDark) inactiveTilesColorModeDark else inactiveTilesColorModeLight
+    fun getSlidersColorMode(isDark: Boolean): StateFlow<ComplicationArcMonetMode> = if (isDark) slidersColorModeDark else slidersColorModeLight
+    fun getMiscElementsColorMode(isDark: Boolean): StateFlow<ComplicationArcMonetMode> = if (isDark) miscElementsColorModeDark else miscElementsColorModeLight
+    fun getClearAllColorMode(isDark: Boolean): StateFlow<ComplicationArcMonetMode> = if (isDark) clearAllColorModeDark else clearAllColorModeLight
+
+    fun getSurfaceBgHue(isDark: Boolean): StateFlow<Float> = if (isDark) surfaceBgHueDark else surfaceBgHueLight
+    fun getSurfaceBgSat(isDark: Boolean): StateFlow<Float> = if (isDark) surfaceBgSatDark else surfaceBgSatLight
+    fun getSurfaceBgVal(isDark: Boolean): StateFlow<Float> = if (isDark) surfaceBgValDark else surfaceBgValLight
+
+    fun getPanelContainerHue(isDark: Boolean): StateFlow<Float> = if (isDark) panelContainerHueDark else panelContainerHueLight
+    fun getPanelContainerSat(isDark: Boolean): StateFlow<Float> = if (isDark) panelContainerSatDark else panelContainerSatLight
+    fun getPanelContainerVal(isDark: Boolean): StateFlow<Float> = if (isDark) panelContainerValDark else panelContainerValLight
+
+    fun getHeaderGradientHue(isDark: Boolean): StateFlow<Float> = if (isDark) headerGradientHueDark else headerGradientHueLight
+    fun getHeaderGradientSat(isDark: Boolean): StateFlow<Float> = if (isDark) headerGradientSatDark else headerGradientSatLight
+    fun getHeaderGradientVal(isDark: Boolean): StateFlow<Float> = if (isDark) headerGradientValDark else headerGradientValLight
+
+    fun getQsTilesHue(isDark: Boolean): StateFlow<Float> = if (isDark) qsTilesHueDark else qsTilesHueLight
+    fun getQsTilesSat(isDark: Boolean): StateFlow<Float> = if (isDark) qsTilesSatDark else qsTilesSatLight
+    fun getQsTilesVal(isDark: Boolean): StateFlow<Float> = if (isDark) qsTilesValDark else qsTilesValLight
+
+    fun getInactiveTilesHue(isDark: Boolean): StateFlow<Float> = if (isDark) inactiveTilesHueDark else inactiveTilesHueLight
+    fun getInactiveTilesSat(isDark: Boolean): StateFlow<Float> = if (isDark) inactiveTilesSatDark else inactiveTilesSatLight
+    fun getInactiveTilesVal(isDark: Boolean): StateFlow<Float> = if (isDark) inactiveTilesValDark else inactiveTilesValLight
+
+    fun getSlidersHue(isDark: Boolean): StateFlow<Float> = if (isDark) slidersHueDark else slidersHueLight
+    fun getSlidersSat(isDark: Boolean): StateFlow<Float> = if (isDark) slidersSatDark else slidersSatLight
+    fun getSlidersVal(isDark: Boolean): StateFlow<Float> = if (isDark) slidersValDark else slidersValLight
+
+    fun getMiscElementsHue(isDark: Boolean): StateFlow<Float> = if (isDark) miscElementsHueDark else miscElementsHueLight
+    fun getMiscElementsSat(isDark: Boolean): StateFlow<Float> = if (isDark) miscElementsSatDark else miscElementsSatLight
+    fun getMiscElementsVal(isDark:Boolean): StateFlow<Float> = if (isDark) miscElementsValDark else miscElementsValLight
+
+    fun getClearAllHue(isDark: Boolean): StateFlow<Float> = if (isDark) clearAllHueDark else clearAllHueLight
+    fun getClearAllSat(isDark: Boolean): StateFlow<Float> = if (isDark) clearAllSatDark else clearAllSatLight
+    fun getClearAllVal(isDark: Boolean): StateFlow<Float> = if (isDark) clearAllValDark else clearAllValLight
+
+    // Surface Background Custom Color
+    fun getSurfaceBgUseCustom(isDark: Boolean): StateFlow<Boolean> = if (isDark) surfaceBgUseCustomDark else surfaceBgUseCustomLight
+    fun getSurfaceBgCustomColor(isDark: Boolean): StateFlow<Int> = if (isDark) surfaceBgCustomColorDark else surfaceBgCustomColorLight
+    fun setSurfaceBgUseCustom(context: Context, isDark: Boolean, useCustom: Boolean) {
+        if (isDark) _surfaceBgUseCustomDark.value = useCustom else _surfaceBgUseCustomLight.value = useCustom
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(if (isDark) KEY_ELEM_SURFACE_BG_USE_CUSTOM_DARK else KEY_ELEM_SURFACE_BG_USE_CUSTOM_LIGHT, useCustom).apply()
+    }
+    fun setSurfaceBgCustomColor(context: Context, isDark: Boolean, color: Int) {
+        if (isDark) _surfaceBgCustomColorDark.value = color else _surfaceBgCustomColorLight.value = color
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putInt(if (isDark) KEY_ELEM_SURFACE_BG_CUSTOM_COLOR_DARK else KEY_ELEM_SURFACE_BG_CUSTOM_COLOR_LIGHT, color).apply()
+    }
+
+    // Panel Containers Custom Color
+    fun getPanelContainerUseCustom(isDark: Boolean): StateFlow<Boolean> = if (isDark) panelContainerUseCustomDark else panelContainerUseCustomLight
+    fun getPanelContainerCustomColor(isDark: Boolean): StateFlow<Int> = if (isDark) panelContainerCustomColorDark else panelContainerCustomColorLight
+    fun setPanelContainerUseCustom(context: Context, isDark: Boolean, useCustom: Boolean) {
+        if (isDark) _panelContainerUseCustomDark.value = useCustom else _panelContainerUseCustomLight.value = useCustom
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(if (isDark) KEY_ELEM_PANEL_CONTAINER_USE_CUSTOM_DARK else KEY_ELEM_PANEL_CONTAINER_USE_CUSTOM_LIGHT, useCustom).apply()
+    }
+    fun setPanelContainerCustomColor(context: Context, isDark: Boolean, color: Int) {
+        if (isDark) _panelContainerCustomColorDark.value = color else _panelContainerCustomColorLight.value = color
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putInt(if (isDark) KEY_ELEM_PANEL_CONTAINER_CUSTOM_COLOR_DARK else KEY_ELEM_PANEL_CONTAINER_CUSTOM_COLOR_LIGHT, color).apply()
+    }
+
+    // Header Gradient Custom Color
+    fun getHeaderGradientUseCustom(isDark: Boolean): StateFlow<Boolean> = if (isDark) headerGradientUseCustomDark else headerGradientUseCustomLight
+    fun getHeaderGradientCustomColor(isDark: Boolean): StateFlow<Int> = if (isDark) headerGradientCustomColorDark else headerGradientCustomColorLight
+    fun setHeaderGradientUseCustom(context: Context, isDark: Boolean, useCustom: Boolean) {
+        if (isDark) _headerGradientUseCustomDark.value = useCustom else _headerGradientUseCustomLight.value = useCustom
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(if (isDark) KEY_ELEM_HEADER_GRADIENT_USE_CUSTOM_DARK else KEY_ELEM_HEADER_GRADIENT_USE_CUSTOM_LIGHT, useCustom).apply()
+    }
+    fun setHeaderGradientCustomColor(context: Context, isDark: Boolean, color: Int) {
+        if (isDark) _headerGradientCustomColorDark.value = color else _headerGradientCustomColorLight.value = color
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putInt(if (isDark) KEY_ELEM_HEADER_GRADIENT_CUSTOM_COLOR_DARK else KEY_ELEM_HEADER_GRADIENT_CUSTOM_COLOR_LIGHT, color).apply()
+    }
+
+    // Active QS Tiles Custom Color
+    fun getQsTilesUseCustom(isDark: Boolean): StateFlow<Boolean> = if (isDark) qsTilesUseCustomDark else qsTilesUseCustomLight
+    fun getQsTilesCustomColor(isDark: Boolean): StateFlow<Int> = if (isDark) qsTilesCustomColorDark else qsTilesCustomColorLight
+    fun setQsTilesUseCustom(context: Context, isDark: Boolean, useCustom: Boolean) {
+        if (isDark) _qsTilesUseCustomDark.value = useCustom else _qsTilesUseCustomLight.value = useCustom
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(if (isDark) KEY_ELEM_QS_TILES_USE_CUSTOM_DARK else KEY_ELEM_QS_TILES_USE_CUSTOM_LIGHT, useCustom).apply()
+    }
+    fun setQsTilesCustomColor(context: Context, isDark: Boolean, color: Int) {
+        if (isDark) _qsTilesCustomColorDark.value = color else _qsTilesCustomColorLight.value = color
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putInt(if (isDark) KEY_ELEM_QS_TILES_CUSTOM_COLOR_DARK else KEY_ELEM_QS_TILES_CUSTOM_COLOR_LIGHT, color).apply()
+    }
+
+    // Inactive QS Tiles Custom Color
+    fun getInactiveTilesUseCustom(isDark: Boolean): StateFlow<Boolean> = if (isDark) inactiveTilesUseCustomDark else inactiveTilesUseCustomLight
+    fun getInactiveTilesCustomColor(isDark: Boolean): StateFlow<Int> = if (isDark) inactiveTilesCustomColorDark else inactiveTilesCustomColorLight
+    fun setInactiveTilesUseCustom(context: Context, isDark: Boolean, useCustom: Boolean) {
+        if (isDark) _inactiveTilesUseCustomDark.value = useCustom else _inactiveTilesUseCustomLight.value = useCustom
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(if (isDark) KEY_ELEM_INACTIVE_TILES_USE_CUSTOM_DARK else KEY_ELEM_INACTIVE_TILES_USE_CUSTOM_LIGHT, useCustom).apply()
+    }
+    fun setInactiveTilesCustomColor(context: Context, isDark: Boolean, color: Int) {
+        if (isDark) _inactiveTilesCustomColorDark.value = color else _inactiveTilesCustomColorLight.value = color
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putInt(if (isDark) KEY_ELEM_INACTIVE_TILES_CUSTOM_COLOR_DARK else KEY_ELEM_INACTIVE_TILES_CUSTOM_COLOR_LIGHT, color).apply()
+    }
+
+    // Sliders Custom Color
+    fun getSlidersUseCustom(isDark: Boolean): StateFlow<Boolean> = if (isDark) slidersUseCustomDark else slidersUseCustomLight
+    fun getSlidersCustomColor(isDark: Boolean): StateFlow<Int> = if (isDark) slidersCustomColorDark else slidersCustomColorLight
+    fun setSlidersUseCustom(context: Context, isDark: Boolean, useCustom: Boolean) {
+        if (isDark) _slidersUseCustomDark.value = useCustom else _slidersUseCustomLight.value = useCustom
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(if (isDark) KEY_ELEM_SLIDERS_USE_CUSTOM_DARK else KEY_ELEM_SLIDERS_USE_CUSTOM_LIGHT, useCustom).apply()
+    }
+    fun setSlidersCustomColor(context: Context, isDark: Boolean, color: Int) {
+        if (isDark) _slidersCustomColorDark.value = color else _slidersCustomColorLight.value = color
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putInt(if (isDark) KEY_ELEM_SLIDERS_CUSTOM_COLOR_DARK else KEY_ELEM_SLIDERS_CUSTOM_COLOR_LIGHT, color).apply()
+    }
+
+    // Misc Elements Custom Color
+    fun getMiscElementsUseCustom(isDark: Boolean): StateFlow<Boolean> = if (isDark) miscElementsUseCustomDark else miscElementsUseCustomLight
+    fun getMiscElementsCustomColor(isDark: Boolean): StateFlow<Int> = if (isDark) miscElementsCustomColorDark else miscElementsCustomColorLight
+    fun setMiscElementsUseCustom(context: Context, isDark: Boolean, useCustom: Boolean) {
+        if (isDark) _miscElementsUseCustomDark.value = useCustom else _miscElementsUseCustomLight.value = useCustom
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(if (isDark) KEY_ELEM_MISC_ELEMENTS_USE_CUSTOM_DARK else KEY_ELEM_MISC_ELEMENTS_USE_CUSTOM_LIGHT, useCustom).apply()
+    }
+    fun setMiscElementsCustomColor(context: Context, isDark: Boolean, color: Int) {
+        if (isDark) _miscElementsCustomColorDark.value = color else _miscElementsCustomColorLight.value = color
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putInt(if (isDark) KEY_ELEM_MISC_ELEMENTS_CUSTOM_COLOR_DARK else KEY_ELEM_MISC_ELEMENTS_CUSTOM_COLOR_LIGHT, color).apply()
+    }
+
+    // Clear All Custom Color
+    fun getClearAllUseCustom(isDark: Boolean): StateFlow<Boolean> = if (isDark) clearAllUseCustomDark else clearAllUseCustomLight
+    fun getClearAllCustomColor(isDark: Boolean): StateFlow<Int> = if (isDark) clearAllCustomColorDark else clearAllCustomColorLight
+    fun setClearAllUseCustom(context: Context, isDark: Boolean, useCustom: Boolean) {
+        if (isDark) _clearAllUseCustomDark.value = useCustom else _clearAllUseCustomLight.value = useCustom
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(if (isDark) KEY_ELEM_CLEAR_ALL_USE_CUSTOM_DARK else KEY_ELEM_CLEAR_ALL_USE_CUSTOM_LIGHT, useCustom).apply()
+    }
+    fun setClearAllCustomColor(context: Context, isDark: Boolean, color: Int) {
+        if (isDark) _clearAllCustomColorDark.value = color else _clearAllCustomColorLight.value = color
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putInt(if (isDark) KEY_ELEM_CLEAR_ALL_CUSTOM_COLOR_DARK else KEY_ELEM_CLEAR_ALL_CUSTOM_COLOR_LIGHT, color).apply()
+    }
+
+    // Active Complication Arcs Getters & Setters
+    fun getActiveCompArcMode(isDark: Boolean): StateFlow<ComplicationArcMonetMode> =
+        if (isDark) activeCompArcModeDark else activeCompArcModeLight
+    fun getActiveCompArcHue(isDark: Boolean): StateFlow<Float> =
+        if (isDark) activeCompArcHueDark else activeCompArcHueLight
+    fun getActiveCompArcSat(isDark: Boolean): StateFlow<Float> =
+        if (isDark) activeCompArcSatDark else activeCompArcSatLight
+    fun getActiveCompArcVal(isDark: Boolean): StateFlow<Float> =
+        if (isDark) activeCompArcValDark else activeCompArcValLight
+    fun getActiveCompArcUseCustom(isDark: Boolean): StateFlow<Boolean> =
+        if (isDark) activeCompArcUseCustomDark else activeCompArcUseCustomLight
+    fun getActiveCompArcCustomColor(isDark: Boolean): StateFlow<Int> =
+        if (isDark) activeCompArcCustomColorDark else activeCompArcCustomColorLight
+
+    fun setActiveCompArcMode(context: Context, isDark: Boolean, mode: ComplicationArcMonetMode) {
+        if (isDark) _activeCompArcModeDark.value = mode else _activeCompArcModeLight.value = mode
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putString(if (isDark) KEY_ELEM_ACTIVE_COMP_ARC_MODE_DARK else KEY_ELEM_ACTIVE_COMP_ARC_MODE_LIGHT, mode.id).apply()
+    }
+    fun setActiveCompArcHsb(context: Context, isDark: Boolean, hue: Float, sat: Float, valFactor: Float) {
+        if (isDark) {
+            _activeCompArcHueDark.value = hue
+            _activeCompArcSatDark.value = sat
+            _activeCompArcValDark.value = valFactor
+        } else {
+            _activeCompArcHueLight.value = hue
+            _activeCompArcSatLight.value = sat
+            _activeCompArcValLight.value = valFactor
+        }
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(if (isDark) KEY_ELEM_ACTIVE_COMP_ARC_HUE_DARK else KEY_ELEM_ACTIVE_COMP_ARC_HUE_LIGHT, hue)
+            .putFloat(if (isDark) KEY_ELEM_ACTIVE_COMP_ARC_SAT_DARK else KEY_ELEM_ACTIVE_COMP_ARC_SAT_LIGHT, sat)
+            .putFloat(if (isDark) KEY_ELEM_ACTIVE_COMP_ARC_VAL_DARK else KEY_ELEM_ACTIVE_COMP_ARC_VAL_LIGHT, valFactor)
+            .apply()
+    }
+    fun setActiveCompArcUseCustom(context: Context, isDark: Boolean, useCustom: Boolean) {
+        if (isDark) _activeCompArcUseCustomDark.value = useCustom else _activeCompArcUseCustomLight.value = useCustom
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(if (isDark) KEY_ELEM_ACTIVE_COMP_ARC_USE_CUSTOM_DARK else KEY_ELEM_ACTIVE_COMP_ARC_USE_CUSTOM_LIGHT, useCustom).apply()
+    }
+    fun setActiveCompArcCustomColor(context: Context, isDark: Boolean, color: Int) {
+        if (isDark) _activeCompArcCustomColorDark.value = color else _activeCompArcCustomColorLight.value = color
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putInt(if (isDark) KEY_ELEM_ACTIVE_COMP_ARC_CUSTOM_COLOR_DARK else KEY_ELEM_ACTIVE_COMP_ARC_CUSTOM_COLOR_LIGHT, color).apply()
+    }
+
+    // Inactive Complication Arcs Getters & Setters
+    fun getInactiveCompArcMode(isDark: Boolean): StateFlow<ComplicationArcMonetMode> =
+        if (isDark) inactiveCompArcModeDark else inactiveCompArcModeLight
+    fun getInactiveCompArcHue(isDark: Boolean): StateFlow<Float> =
+        if (isDark) inactiveCompArcHueDark else inactiveCompArcHueLight
+    fun getInactiveCompArcSat(isDark: Boolean): StateFlow<Float> =
+        if (isDark) inactiveCompArcSatDark else inactiveCompArcSatLight
+    fun getInactiveCompArcVal(isDark: Boolean): StateFlow<Float> =
+        if (isDark) inactiveCompArcValDark else inactiveCompArcValLight
+    fun getInactiveCompArcUseCustom(isDark: Boolean): StateFlow<Boolean> =
+        if (isDark) inactiveCompArcUseCustomDark else inactiveCompArcUseCustomLight
+    fun getInactiveCompArcCustomColor(isDark: Boolean): StateFlow<Int> =
+        if (isDark) inactiveCompArcCustomColorDark else inactiveCompArcCustomColorLight
+
+    fun setInactiveCompArcMode(context: Context, isDark: Boolean, mode: ComplicationArcMonetMode) {
+        if (isDark) _inactiveCompArcModeDark.value = mode else _inactiveCompArcModeLight.value = mode
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putString(if (isDark) KEY_ELEM_INACTIVE_COMP_ARC_MODE_DARK else KEY_ELEM_INACTIVE_COMP_ARC_MODE_LIGHT, mode.id).apply()
+    }
+    fun setInactiveCompArcHsb(context: Context, isDark: Boolean, hue: Float, sat: Float, valFactor: Float) {
+        if (isDark) {
+            _inactiveCompArcHueDark.value = hue
+            _inactiveCompArcSatDark.value = sat
+            _inactiveCompArcValDark.value = valFactor
+        } else {
+            _inactiveCompArcHueLight.value = hue
+            _inactiveCompArcSatLight.value = sat
+            _inactiveCompArcValLight.value = valFactor
+        }
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(if (isDark) KEY_ELEM_INACTIVE_COMP_ARC_HUE_DARK else KEY_ELEM_INACTIVE_COMP_ARC_HUE_LIGHT, hue)
+            .putFloat(if (isDark) KEY_ELEM_INACTIVE_COMP_ARC_SAT_DARK else KEY_ELEM_INACTIVE_COMP_ARC_SAT_LIGHT, sat)
+            .putFloat(if (isDark) KEY_ELEM_INACTIVE_COMP_ARC_VAL_DARK else KEY_ELEM_INACTIVE_COMP_ARC_VAL_LIGHT, valFactor)
+            .apply()
+    }
+    fun setInactiveCompArcUseCustom(context: Context, isDark: Boolean, useCustom: Boolean) {
+        if (isDark) _inactiveCompArcUseCustomDark.value = useCustom else _inactiveCompArcUseCustomLight.value = useCustom
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(if (isDark) KEY_ELEM_INACTIVE_COMP_ARC_USE_CUSTOM_DARK else KEY_ELEM_INACTIVE_COMP_ARC_USE_CUSTOM_LIGHT, useCustom).apply()
+    }
+    fun setInactiveCompArcCustomColor(context: Context, isDark: Boolean, color: Int) {
+        if (isDark) _inactiveCompArcCustomColorDark.value = color else _inactiveCompArcCustomColorLight.value = color
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putInt(if (isDark) KEY_ELEM_INACTIVE_COMP_ARC_CUSTOM_COLOR_DARK else KEY_ELEM_INACTIVE_COMP_ARC_CUSTOM_COLOR_LIGHT, color).apply()
+    }
+
+    // Complication Arc Tracks Getters & Setters
+    fun getCompArcTrackMode(isDark: Boolean): StateFlow<ComplicationArcMonetMode> =
+        if (isDark) compArcTrackModeDark else compArcTrackModeLight
+    fun getCompArcTrackHue(isDark: Boolean): StateFlow<Float> =
+        if (isDark) compArcTrackHueDark else compArcTrackHueLight
+    fun getCompArcTrackSat(isDark: Boolean): StateFlow<Float> =
+        if (isDark) compArcTrackSatDark else compArcTrackSatLight
+    fun getCompArcTrackVal(isDark: Boolean): StateFlow<Float> =
+        if (isDark) compArcTrackValDark else compArcTrackValLight
+    fun getCompArcTrackUseCustom(isDark: Boolean): StateFlow<Boolean> =
+        if (isDark) compArcTrackUseCustomDark else compArcTrackUseCustomLight
+    fun getCompArcTrackCustomColor(isDark: Boolean): StateFlow<Int> =
+        if (isDark) compArcTrackCustomColorDark else compArcTrackCustomColorLight
+
+    fun setCompArcTrackMode(context: Context, isDark: Boolean, mode: ComplicationArcMonetMode) {
+        if (isDark) _compArcTrackModeDark.value = mode else _compArcTrackModeLight.value = mode
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putString(if (isDark) KEY_ELEM_COMP_ARC_TRACK_MODE_DARK else KEY_ELEM_COMP_ARC_TRACK_MODE_LIGHT, mode.id).apply()
+    }
+    fun setCompArcTrackHsb(context: Context, isDark: Boolean, hue: Float, sat: Float, valFactor: Float) {
+        if (isDark) {
+            _compArcTrackHueDark.value = hue
+            _compArcTrackSatDark.value = sat
+            _compArcTrackValDark.value = valFactor
+        } else {
+            _compArcTrackHueLight.value = hue
+            _compArcTrackSatLight.value = sat
+            _compArcTrackValLight.value = valFactor
+        }
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(if (isDark) KEY_ELEM_COMP_ARC_TRACK_HUE_DARK else KEY_ELEM_COMP_ARC_TRACK_HUE_LIGHT, hue)
+            .putFloat(if (isDark) KEY_ELEM_COMP_ARC_TRACK_SAT_DARK else KEY_ELEM_COMP_ARC_TRACK_SAT_LIGHT, sat)
+            .putFloat(if (isDark) KEY_ELEM_COMP_ARC_TRACK_VAL_DARK else KEY_ELEM_COMP_ARC_TRACK_VAL_LIGHT, valFactor)
+            .apply()
+    }
+    fun setCompArcTrackUseCustom(context: Context, isDark: Boolean, useCustom: Boolean) {
+        if (isDark) _compArcTrackUseCustomDark.value = useCustom else _compArcTrackUseCustomLight.value = useCustom
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(if (isDark) KEY_ELEM_COMP_ARC_TRACK_USE_CUSTOM_DARK else KEY_ELEM_COMP_ARC_TRACK_USE_CUSTOM_LIGHT, useCustom).apply()
+    }
+    fun setCompArcTrackCustomColor(context: Context, isDark: Boolean, color: Int) {
+        if (isDark) _compArcTrackCustomColorDark.value = color else _compArcTrackCustomColorLight.value = color
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putInt(if (isDark) KEY_ELEM_COMP_ARC_TRACK_CUSTOM_COLOR_DARK else KEY_ELEM_COMP_ARC_TRACK_CUSTOM_COLOR_LIGHT, color).apply()
+    }
+
+    fun syncElementColors(context: Context, fromDark: Boolean) {
+        val toDark = !fromDark
+        setSurfaceBgColorMode(context, toDark, getSurfaceBgColorMode(fromDark).value)
+        setPanelContainerColorMode(context, toDark, getPanelContainerColorMode(fromDark).value)
+        setHeaderGradientColorMode(context, toDark, getHeaderGradientColorMode(fromDark).value)
+        setQsTilesColorMode(context, toDark, getQsTilesColorMode(fromDark).value)
+        setInactiveTilesColorMode(context, toDark, getInactiveTilesColorMode(fromDark).value)
+        setSlidersColorMode(context, toDark, getSlidersColorMode(fromDark).value)
+        setMiscElementsColorMode(context, toDark, getMiscElementsColorMode(fromDark).value)
+        setClearAllColorMode(context, toDark, getClearAllColorMode(fromDark).value)
+
+        setSurfaceBgHsb(context, toDark, getSurfaceBgHue(fromDark).value, getSurfaceBgSat(fromDark).value, getSurfaceBgVal(fromDark).value)
+        setPanelContainerHsb(context, toDark, getPanelContainerHue(fromDark).value, getPanelContainerSat(fromDark).value, getPanelContainerVal(fromDark).value)
+        setHeaderGradientHsb(context, toDark, getHeaderGradientHue(fromDark).value, getHeaderGradientSat(fromDark).value, getHeaderGradientVal(fromDark).value)
+        setQsTilesHsb(context, toDark, getQsTilesHue(fromDark).value, getQsTilesSat(fromDark).value, getQsTilesVal(fromDark).value)
+        setInactiveTilesHsb(context, toDark, getInactiveTilesHue(fromDark).value, getInactiveTilesSat(fromDark).value, getInactiveTilesVal(fromDark).value)
+        setSlidersHsb(context, toDark, getSlidersHue(fromDark).value, getSlidersSat(fromDark).value, getSlidersVal(fromDark).value)
+        setMiscElementsHsb(context, toDark, getMiscElementsHue(fromDark).value, getMiscElementsSat(fromDark).value, getMiscElementsVal(fromDark).value)
+        setClearAllHsb(context, toDark, getClearAllHue(fromDark).value, getClearAllSat(fromDark).value, getClearAllVal(fromDark).value)
+
+        setSurfaceBgUseCustom(context, toDark, getSurfaceBgUseCustom(fromDark).value)
+        setSurfaceBgCustomColor(context, toDark, getSurfaceBgCustomColor(fromDark).value)
+        setPanelContainerUseCustom(context, toDark, getPanelContainerUseCustom(fromDark).value)
+        setPanelContainerCustomColor(context, toDark, getPanelContainerCustomColor(fromDark).value)
+        setHeaderGradientUseCustom(context, toDark, getHeaderGradientUseCustom(fromDark).value)
+        setHeaderGradientCustomColor(context, toDark, getHeaderGradientCustomColor(fromDark).value)
+        setQsTilesUseCustom(context, toDark, getQsTilesUseCustom(fromDark).value)
+        setQsTilesCustomColor(context, toDark, getQsTilesCustomColor(fromDark).value)
+        setInactiveTilesUseCustom(context, toDark, getInactiveTilesUseCustom(fromDark).value)
+        setInactiveTilesCustomColor(context, toDark, getInactiveTilesCustomColor(fromDark).value)
+        setSlidersUseCustom(context, toDark, getSlidersUseCustom(fromDark).value)
+        setSlidersCustomColor(context, toDark, getSlidersCustomColor(fromDark).value)
+        setMiscElementsUseCustom(context, toDark, getMiscElementsUseCustom(fromDark).value)
+        setMiscElementsCustomColor(context, toDark, getMiscElementsCustomColor(fromDark).value)
+        setClearAllUseCustom(context, toDark, getClearAllUseCustom(fromDark).value)
+        setClearAllCustomColor(context, toDark, getClearAllCustomColor(fromDark).value)
+
+        setActiveCompArcMode(context, toDark, getActiveCompArcMode(fromDark).value)
+        setActiveCompArcHsb(context, toDark, getActiveCompArcHue(fromDark).value, getActiveCompArcSat(fromDark).value, getActiveCompArcVal(fromDark).value)
+        setActiveCompArcUseCustom(context, toDark, getActiveCompArcUseCustom(fromDark).value)
+        setActiveCompArcCustomColor(context, toDark, getActiveCompArcCustomColor(fromDark).value)
+
+        setInactiveCompArcMode(context, toDark, getInactiveCompArcMode(fromDark).value)
+        setInactiveCompArcHsb(context, toDark, getInactiveCompArcHue(fromDark).value, getInactiveCompArcSat(fromDark).value, getInactiveCompArcVal(fromDark).value)
+        setInactiveCompArcUseCustom(context, toDark, getInactiveCompArcUseCustom(fromDark).value)
+        setInactiveCompArcCustomColor(context, toDark, getInactiveCompArcCustomColor(fromDark).value)
+
+        setCompArcTrackMode(context, toDark, getCompArcTrackMode(fromDark).value)
+        setCompArcTrackHsb(context, toDark, getCompArcTrackHue(fromDark).value, getCompArcTrackSat(fromDark).value, getCompArcTrackVal(fromDark).value)
+        setCompArcTrackUseCustom(context, toDark, getCompArcTrackUseCustom(fromDark).value)
+        setCompArcTrackCustomColor(context, toDark, getCompArcTrackCustomColor(fromDark).value)
+    }
+
+    fun setShowQsTileGradient(context: Context, enabled: Boolean) {
+        _showQsTileGradient.value = enabled
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putBoolean(KEY_SHOW_QS_TILE_GRADIENT, enabled)
+            .putBoolean(getStyleKey(KEY_SHOW_QS_TILE_GRADIENT), enabled)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setQsTileLabelFontSize(context: Context, size: Float) {
+        _qsTileLabelFontSize.value = size
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(KEY_QS_TILE_LABEL_FONT_SIZE, size)
+            .putFloat(getStyleKey(KEY_QS_TILE_LABEL_FONT_SIZE), size)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setQsTileSubtitleFontSize(context: Context, size: Float) {
+        _qsTileSubtitleFontSize.value = size
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(KEY_QS_TILE_SUBTITLE_FONT_SIZE, size)
+            .putFloat(getStyleKey(KEY_QS_TILE_SUBTITLE_FONT_SIZE), size)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setHideDateInExpanded(context: Context, hide: Boolean) {
+        _hideDateInExpanded.value = hide
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putBoolean(KEY_HIDE_DATE_IN_EXPANDED, hide)
+            .putBoolean(getStyleKey(KEY_HIDE_DATE_IN_EXPANDED), hide)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setDisableLabelsInExpanded(context: Context, disabled: Boolean) {
+        _disableLabelsInExpanded.value = disabled
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putBoolean(KEY_DISABLE_LABELS_IN_EXPANDED, disabled)
+            .putBoolean(getStyleKey(KEY_DISABLE_LABELS_IN_EXPANDED), disabled)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun isFeaturePinned(featureId: String): Boolean = _pinnedFeatures.value.contains(featureId)
+
+    fun toggleFeaturePinned(context: Context, featureId: String): Boolean {
+        val current = _pinnedFeatures.value.toMutableList()
+        val isNowPinned = if (current.contains(featureId)) {
+            current.remove(featureId)
+            false
+        } else {
+            current.add(0, featureId)
+            true
+        }
+        android.util.Log.d("PanelPreferences", "Feature $featureId pinned: $isNowPinned")
+        _pinnedFeatures.value = current.toList()
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putStringSet(KEY_PINNED_FEATURES, current.toSet()).apply()
+        android.util.Log.d("PanelPreferences", "New pinned list: $current")
+        return isNowPinned
+    }
+
+    fun setPinnedFeatures(context: Context, featureIds: List<String>) {
+        _pinnedFeatures.value = featureIds
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putStringSet(KEY_PINNED_FEATURES, featureIds.toSet()).apply()
+    }
+
+    fun isFeatureHidden(featureId: String): Boolean = _hiddenFeatures.value.contains(featureId)
+
+    fun toggleFeatureHidden(context: Context, featureId: String): Boolean {
+        val current = _hiddenFeatures.value.toMutableList()
+        val isNowHidden = if (current.contains(featureId)) {
+            current.remove(featureId)
+            false
+        } else {
+            current.add(0, featureId)
+            true
+        }
+        _hiddenFeatures.value = current.toList()
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putStringSet(KEY_HIDDEN_FEATURES, current.toSet()).apply()
+        return isNowHidden
+    }
+
+    fun hideFeature(context: Context, featureId: String) {
+        if (!_hiddenFeatures.value.contains(featureId)) {
+            toggleFeatureHidden(context, featureId)
+        }
+    }
+
+    fun unhideFeature(context: Context, featureId: String) {
+        val current = _hiddenFeatures.value.toMutableList()
+        if (current.remove(featureId)) {
+            _hiddenFeatures.value = current.toList()
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            prefs.edit().putStringSet(KEY_HIDDEN_FEATURES, current.toSet()).apply()
+        }
+    }
+
+    fun setHiddenFeatures(context: Context, featureIds: List<String>) {
+        _hiddenFeatures.value = featureIds.distinct()
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putStringSet(KEY_HIDDEN_FEATURES, featureIds.toSet()).apply()
+    }
+
+    fun unhideAllFeatures(context: Context) {
+        setHiddenFeatures(context, emptyList())
+    }
+
+    fun setWavyThickness(context: Context, value: Float) {
+        _wavyThickness.value = value
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putFloat(KEY_WAVY_THICKNESS, value).apply()
+    }
+
+    fun setWavyWobbliness(context: Context, value: Float) {
+        _wavyWobbliness.value = value
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putFloat(KEY_WAVY_WOBBLINESS, value).apply()
+    }
+
+    fun setWavyWavelength(context: Context, value: Float) {
+        _wavyWavelength.value = value
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putFloat(KEY_WAVY_WAVELENGTH, value).apply()
+    }
+
+    fun setWavyThumbRadius(context: Context, value: Float) {
+        _wavyThumbRadius.value = value
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putFloat(KEY_WAVY_THUMB_RADIUS, value).apply()
+    }
+
+    fun setWavySpeed(context: Context, value: Int) {
+        _wavySpeed.value = value
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putInt(KEY_WAVY_SPEED, value).apply()
+    }
+
+    fun setSliderInactiveTrackThickness(context: Context, value: Float) {
+        _sliderInactiveTrackThickness.value = value
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putFloat(KEY_SLIDER_INACTIVE_TRACK_THICKNESS, value).apply()
+    }
+
+    fun setSliderCornerRadius(context: Context, value: Float) {
+        _sliderCornerRadius.value = value
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putFloat(KEY_SLIDER_CORNER_RADIUS, value).apply()
+    }
+
+    fun setA12InactiveTrackThickness(context: Context, value: Float) {
+        _a12InactiveTrackThickness.value = value
+        _sliderInactiveTrackThickness.value = value
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(KEY_A12_INACTIVE_THICKNESS, value)
+            .putFloat(KEY_SLIDER_INACTIVE_TRACK_THICKNESS, value)
+            .apply()
+    }
+
+    fun setA12CornerRadius(context: Context, value: Float) {
+        _a12CornerRadius.value = value
+        _sliderCornerRadius.value = value
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(KEY_A12_CORNER_RADIUS, value)
+            .putFloat(KEY_SLIDER_CORNER_RADIUS, value)
+            .apply()
+    }
+
+    fun setWavyInactiveTrackThickness(context: Context, value: Float) {
+        _wavyInactiveTrackThickness.value = value
+        _sliderInactiveTrackThickness.value = value
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(KEY_WAVY_INACTIVE_THICKNESS, value)
+            .putFloat(KEY_SLIDER_INACTIVE_TRACK_THICKNESS, value)
+            .apply()
+    }
+
+    fun setWavyCornerRadius(context: Context, value: Float) {
+        _wavyCornerRadius.value = value
+        _sliderCornerRadius.value = value
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(KEY_WAVY_CORNER_RADIUS, value)
+            .putFloat(KEY_SLIDER_CORNER_RADIUS, value)
+            .apply()
+    }
+
+    fun setStraightThickness(context: Context, value: Float) {
+        _straightThickness.value = value
+        _wavyThickness.value = value
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(KEY_STRAIGHT_THICKNESS, value)
+            .putFloat(KEY_WAVY_THICKNESS, value)
+            .apply()
+    }
+
+    fun setStraightInactiveTrackThickness(context: Context, value: Float) {
+        _straightInactiveTrackThickness.value = value
+        _sliderInactiveTrackThickness.value = value
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(KEY_STRAIGHT_INACTIVE_THICKNESS, value)
+            .putFloat(KEY_SLIDER_INACTIVE_TRACK_THICKNESS, value)
+            .apply()
+    }
+
+    fun setStraightCornerRadius(context: Context, value: Float) {
+        _straightCornerRadius.value = value
+        _sliderCornerRadius.value = value
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(KEY_STRAIGHT_CORNER_RADIUS, value)
+            .putFloat(KEY_SLIDER_CORNER_RADIUS, value)
+            .apply()
+    }
+
+    fun setStraightThumbRadius(context: Context, value: Float) {
+        _straightThumbRadius.value = value
+        _wavyThumbRadius.value = value
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(KEY_STRAIGHT_THUMB_RADIUS, value)
+            .putFloat(KEY_WAVY_THUMB_RADIUS, value)
+            .apply()
+    }
+
+    fun setM3TrackHeight(context: Context, value: Float) {
+        _m3TrackHeight.value = value
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putFloat(KEY_M3_TRACK_HEIGHT, value).apply()
+    }
+
+    fun setM3InactiveTrackHeight(context: Context, value: Float) {
+        _m3InactiveTrackHeight.value = value
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putFloat(KEY_M3_INACTIVE_TRACK_HEIGHT, value).apply()
+    }
+
+    fun setM3OuterCornerRadius(context: Context, value: Float) {
+        _m3OuterCornerRadius.value = value
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putFloat(KEY_M3_OUTER_CORNER_RADIUS, value).apply()
+    }
+
+    fun setM3InnerCornerRadius(context: Context, value: Float) {
+        _m3InnerCornerRadius.value = value
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putFloat(KEY_M3_INNER_CORNER_RADIUS, value).apply()
+    }
+
+    fun setM3ThumbWidth(context: Context, value: Float) {
+        _m3ThumbWidth.value = value
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putFloat(KEY_M3_THUMB_WIDTH, value).apply()
+    }
+
+    fun setM3ThumbHeight(context: Context, value: Float) {
+        _m3ThumbHeight.value = value
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putFloat(KEY_M3_THUMB_HEIGHT, value).apply()
+    }
+
+    fun setM3ThumbGap(context: Context, value: Float) {
+        _m3ThumbGap.value = value
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putFloat(KEY_M3_THUMB_GAP, value).apply()
+    }
+
+    fun setM3ShowStopIndicator(context: Context, enabled: Boolean) {
+        _m3ShowStopIndicator.value = enabled
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_M3_SHOW_STOP_INDICATOR, enabled).apply()
+    }
+
+    fun resetWavyParamsToDefault(context: Context) {
+        _wavyThickness.value = 4.0f
+        _wavyWobbliness.value = 3.5f
+        _wavyWavelength.value = 26.0f
+        _wavyThumbRadius.value = 6.0f
+        _wavySpeed.value = 1300
+        _sliderInactiveTrackThickness.value = null
+        _sliderCornerRadius.value = 19.0f
+        _a12InactiveTrackThickness.value = 38.0f
+        _a12CornerRadius.value = 19.0f
+        _wavyInactiveTrackThickness.value = 4.0f
+        _wavyCornerRadius.value = 4.0f
+        _straightThickness.value = 4.0f
+        _straightInactiveTrackThickness.value = 4.0f
+        _straightCornerRadius.value = 4.0f
+        _straightThumbRadius.value = 6.0f
+        _m3TrackHeight.value = 16.0f
+        _m3InactiveTrackHeight.value = 16.0f
+        _m3OuterCornerRadius.value = 8.0f
+        _m3InnerCornerRadius.value = 2.0f
+        _m3ThumbWidth.value = 4.0f
+        _m3ThumbHeight.value = 34.0f
+        _m3ThumbGap.value = 4.0f
+        _m3ShowStopIndicator.value = true
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(KEY_WAVY_THICKNESS, 4.0f)
+            .putFloat(KEY_WAVY_WOBBLINESS, 3.5f)
+            .putFloat(KEY_WAVY_WAVELENGTH, 26.0f)
+            .putFloat(KEY_WAVY_THUMB_RADIUS, 6.0f)
+            .putInt(KEY_WAVY_SPEED, 1300)
+            .remove(KEY_SLIDER_INACTIVE_TRACK_THICKNESS)
+            .putFloat(KEY_SLIDER_CORNER_RADIUS, 19.0f)
+            .putFloat(KEY_A12_INACTIVE_THICKNESS, 38.0f)
+            .putFloat(KEY_A12_CORNER_RADIUS, 19.0f)
+            .putFloat(KEY_WAVY_INACTIVE_THICKNESS, 4.0f)
+            .putFloat(KEY_WAVY_CORNER_RADIUS, 4.0f)
+            .putFloat(KEY_STRAIGHT_THICKNESS, 4.0f)
+            .putFloat(KEY_STRAIGHT_INACTIVE_THICKNESS, 4.0f)
+            .putFloat(KEY_STRAIGHT_CORNER_RADIUS, 4.0f)
+            .putFloat(KEY_STRAIGHT_THUMB_RADIUS, 6.0f)
+            .putFloat(KEY_M3_TRACK_HEIGHT, 16.0f)
+            .putFloat(KEY_M3_INACTIVE_TRACK_HEIGHT, 16.0f)
+            .putFloat(KEY_M3_OUTER_CORNER_RADIUS, 8.0f)
+            .putFloat(KEY_M3_INNER_CORNER_RADIUS, 2.0f)
+            .putFloat(KEY_M3_THUMB_WIDTH, 4.0f)
+            .putFloat(KEY_M3_THUMB_HEIGHT, 34.0f)
+            .putFloat(KEY_M3_THUMB_GAP, 4.0f)
+            .putBoolean(KEY_M3_SHOW_STOP_INDICATOR, true)
+            .apply()
+    }
+
+    fun setPanelGlobalCornerEnabled(context: Context, enabled: Boolean) {
+        _panelGlobalCornerEnabled.value = enabled
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putBoolean(KEY_PANEL_GLOBAL_CORNER_ENABLED, enabled)
+            .putBoolean(getStyleKey(KEY_PANEL_GLOBAL_CORNER_ENABLED), enabled)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+        if (enabled) {
+            setPanelInnerCorner(context, _panelOuterCorner.value)
+        }
+    }
+
+    fun setEnableLegacyTileShapes(context: Context, enabled: Boolean) {
+        _enableLegacyTileShapes.value = enabled
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putBoolean(KEY_ENABLE_LEGACY_TILE_SHAPES, enabled)
+            .putBoolean(getStyleKey(KEY_ENABLE_LEGACY_TILE_SHAPES), enabled)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun setPanelOuterCorner(context: Context, value: Float) {
+        _panelOuterCorner.value = value
+        _qsBackgroundCorner.value = value
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(KEY_PANEL_OUTER_CORNER, value)
+            .putFloat(KEY_QS_BACKGROUND_CORNER, value)
+            .putFloat(getStyleKey(KEY_PANEL_OUTER_CORNER), value)
+            .putFloat(getStyleKey(KEY_QS_BACKGROUND_CORNER), value)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+        if (_panelGlobalCornerEnabled.value) {
+            _panelInnerCorner.value = value
+            prefs.edit()
+                .putFloat(KEY_PANEL_INNER_CORNER, value)
+                .putFloat(getStyleKey(KEY_PANEL_INNER_CORNER), value)
+                .apply()
+        }
+    }
+
+    fun setPanelInnerCorner(context: Context, value: Float) {
+        _panelInnerCorner.value = value
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(KEY_PANEL_INNER_CORNER, value)
+            .putFloat(getStyleKey(KEY_PANEL_INNER_CORNER), value)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+
+    fun exportSettingsJson(context: Context): String {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val json = org.json.JSONObject()
+        val all = prefs.all
+        for ((key, value) in all) {
+            when (value) {
+                is Boolean -> json.put(key, value)
+                is Int -> json.put(key, value)
+                is Long -> json.put(key, value)
+                is Float -> json.put(key, value.toDouble())
+                is String -> json.put(key, value)
+                is Set<*> -> {
+                    val array = org.json.JSONArray()
+                    value.forEach { array.put(it) }
+                    json.put(key, array)
+                }
+            }
+        }
+        return json.toString(2)
+    }
+
+    private val INT_BASE_KEYS = setOf(
+        KEY_QQS_TILE_SIZE,
+        KEY_QQS_TILE_COUNT,
+        KEY_CLEAR_ALL_FAB_SIZE,
+        KEY_CLEAR_ALL_ICON_SIZE,
+        KEY_QQS_2X1_TILE_HEIGHT_DP,
+        KEY_WAVY_SPEED,
+        KEY_MIN_BRIGHTNESS,
+        KEY_MAX_BRIGHTNESS,
+        KEY_DETECTOR_COOLDOWN_MS,
+        KEY_PANEL_REPLACEMENT_DELAY_MS,
+        KEY_HEADS_UP_TIMEOUT_SECONDS,
+        KEY_HEADS_UP_CORNER_RADIUS,
+        KEY_HEADS_UP_ELEVATION,
+        KEY_HEADS_UP_TOP_MARGIN,
+        KEY_HEADS_UP_SNOOZE_DURATION_MINUTES,
+        KEY_QS_BACKGROUND_COLOR,
+        KEY_QS_PANEL_BACKGROUND_COLOR,
+        "caffeine_default_timeout"
+    )
+
+    private val THEME_MANAGED_KEYS = setOf(
+        // Theme / Style / Background / Blur
+        KEY_THEME_MODE,
+        KEY_PANEL_STYLE,
+        KEY_ANDROID_OREO_STYLE,
+        KEY_QS_BACKGROUND_COLOR,
+        KEY_QS_PANEL_BACKGROUND_COLOR,
+        KEY_QS_BACKGROUND_CORNER,
+        KEY_ENABLE_CONTAINER_BLUR,
+        KEY_BLUR_ONLY_BEHIND_QS_CARD,
+        KEY_ENABLE_NOTIFICATION_BLUR,
+        KEY_CONTAINER_BLUR_SENSITIVITY_DP,
+        KEY_CONTAINER_BLUR_TRANSPARENCY,
+        KEY_GLASS_BACKDROP_MODE,
+        KEY_ENABLE_GLASS_REFRACTION,
+        KEY_GLASS_REFRACTION_SENSITIVITY,
+        KEY_REFRACTION_STYLE,
+        KEY_GLASS_PERFORMANCE_MODE,
+        KEY_DIAMOND_CROSSED_CUT,
+        KEY_DYNAMIC_REFRACTION,
+    ) + RefractionStyle.entries.flatMap { st ->
+        listOf(
+            "glass_refraction_sens_${st.id}",
+            "glass_refraction_scale_${st.id}",
+            "glass_refraction_dispersion_${st.id}",
+            "glass_refraction_param_${st.id}"
+        )
+    }.toSet() + setOf(
+        // Grid / QQS / Tiles / Fonts / Labels
+        KEY_GRID_LAYOUT,
+        KEY_QQS_TILE_SIZE,
+        KEY_QQS_TILE_COUNT,
+        KEY_ENABLE_QQS_HORIZONTAL_SCROLL,
+        KEY_QS_TILE_LABEL_FONT_SIZE,
+        KEY_QS_TILE_SUBTITLE_FONT_SIZE,
+        KEY_HIDE_DATE_IN_EXPANDED,
+        KEY_DISABLE_LABELS_IN_EXPANDED,
+        // Shapes, Outlines, Gradients & Rim
+        KEY_ENABLE_LEGACY_TILE_SHAPES,
+        KEY_ENABLED_TILE_SHAPE,
+        KEY_DISABLED_TILE_SHAPE,
+        KEY_TILE_SHAPE,
+        KEY_ACTIVE_SQUARE_SHAPE,
+        KEY_COMPLICATION_TILE_SHAPE,
+        KEY_INACTIVE_COMPLICATION_TILE_SHAPE,
+        KEY_COMPLICATION_ARC_THICKNESS,
+        KEY_TILE_OUTLINE_ENABLED,
+        KEY_TILE_OUTLINE_THICKNESS,
+        KEY_COMPLICATION_OUTLINE_ENABLED,
+        KEY_SHOW_QS_TILE_GRADIENT,
+        KEY_ENABLE_PANEL_TOP_RIM,
+        KEY_ENABLE_TILE_TOP_RIM,
+        KEY_TOP_RIM_ALPHA,
+        // QQS 2x1 Complications & Header Complications
+        KEY_ENABLE_QQS_COMPLICATIONS_ROW,
+        KEY_QQS_2X1_COMPLICATION_IDS,
+        KEY_QQS_2X1_HORIZONTAL_LINE,
+        KEY_QQS_2X1_PERIMETER_PROGRESS,
+        KEY_QQS_2X1_ACTIVE_CORNER_DP,
+        KEY_QQS_2X1_INACTIVE_CORNER_DP,
+        KEY_QQS_2X1_TILE_HEIGHT_DP,
+        KEY_SHOW_HEADER_COMPLICATIONS,
+        KEY_COMPLICATION_SUBLINE_PLACEMENT,
+        // Header Image, Monet Gradient & Surface Background
+        KEY_SHOW_CUSTOM_HEADER_IMAGE,
+        KEY_CUSTOM_HEADER_IMAGE_URI,
+        KEY_CUSTOM_HEADER_IMAGE_TITLE,
+        KEY_CUSTOM_HEADER_IMAGE_HEIGHT,
+        KEY_CUSTOM_HEADER_IMAGE_OPACITY,
+        KEY_SHOW_CUSTOM_HEADER_MONET_GRADIENT,
+        KEY_CUSTOM_HEADER_MONET_GRADIENT_HEIGHT,
+        KEY_SHOW_MONET_SURFACE_BACKGROUND,
+        KEY_MONET_SURFACE_TRANSPARENCY,
+        // Brightness & Sliders
+        KEY_BRIGHTNESS_AT_BOTTOM,
+        KEY_BRIGHTNESS_IN_QQS,
+        KEY_HIDE_BRIGHTNESS_PERCENTAGE,
+        KEY_HIDE_BRIGHTNESS_ICON,
+        KEY_SHOW_BRIGHTNESS_PLUS_MINUS,
+        KEY_SHOW_BRIGHTNESS_CONTROLS_BACKGROUND,
+        KEY_SHOW_BRIGHTNESS_GRADIENT,
+        KEY_MIN_BRIGHTNESS,
+        KEY_MAX_BRIGHTNESS,
+        KEY_WAVY_PROGRESS_BARS,
+        KEY_PROGRESS_BAR_STYLE,
+        KEY_SLIDER_SYNC_ALL,
+        KEY_BRIGHTNESS_SLIDER_STYLE,
+        KEY_VOLUME_SLIDER_STYLE,
+        KEY_MEDIA_SLIDER_STYLE,
+        KEY_WAVY_THICKNESS,
+        KEY_WAVY_WOBBLINESS,
+        KEY_WAVY_WAVELENGTH,
+        KEY_WAVY_THUMB_RADIUS,
+        KEY_WAVY_SPEED,
+        KEY_SLIDER_INACTIVE_TRACK_THICKNESS,
+        KEY_SLIDER_CORNER_RADIUS,
+        KEY_A12_INACTIVE_THICKNESS,
+        KEY_A12_CORNER_RADIUS,
+        KEY_WAVY_INACTIVE_THICKNESS,
+        KEY_WAVY_CORNER_RADIUS,
+        KEY_STRAIGHT_THICKNESS,
+        KEY_STRAIGHT_INACTIVE_THICKNESS,
+        KEY_STRAIGHT_CORNER_RADIUS,
+        KEY_STRAIGHT_THUMB_RADIUS,
+        KEY_M3_TRACK_HEIGHT,
+        KEY_M3_INACTIVE_TRACK_HEIGHT,
+        KEY_M3_OUTER_CORNER_RADIUS,
+        KEY_M3_INNER_CORNER_RADIUS,
+        KEY_M3_THUMB_WIDTH,
+        KEY_M3_THUMB_HEIGHT,
+        KEY_M3_THUMB_GAP,
+        KEY_M3_SHOW_STOP_INDICATOR,
+        // Panel Corners & Shadows
+        KEY_PANEL_GLOBAL_CORNER_ENABLED,
+        KEY_PANEL_OUTER_CORNER,
+        KEY_PANEL_INNER_CORNER,
+        KEY_ENABLE_PANEL_SHADOWS,
+        KEY_PANEL_SHADOW_ELEVATION,
+        KEY_PANEL_SHADOW_OFFSET_Y,
+        KEY_PANEL_SHADOW_ALPHA,
+        // Clear All FAB & Button
+        KEY_USE_CLEAR_ALL_FAB,
+        KEY_CLEAR_ALL_FAB_POSITION,
+        KEY_CLEAR_ALL_FAB_SHAPE,
+        KEY_CLEAR_ALL_FAB_SHAPE_ID,
+        KEY_CLEAR_ALL_FAB_ICON,
+        KEY_CLEAR_ALL_FAB_OFFSET_X,
+        KEY_CLEAR_ALL_FAB_OFFSET_Y,
+        KEY_CLEAR_ALL_FAB_SIZE,
+        KEY_DISABLE_CLEAR_ALL_BG,
+        KEY_DISABLE_CLEAR_ALL_LABEL,
+        KEY_CLEAR_ALL_ICON_SIZE,
+        // Media Artwork & Notification Container
+        KEY_FORCE_SHOW_MEDIA_PREVIEW,
+        KEY_ENDLESS_ROOT_MODE,
+        KEY_SHOW_MEDIA_IN_NOTIFICATION_CONTAINER,
+        KEY_MEDIA_NOTIFICATION_STYLE,
+        KEY_USE_MEDIA_ARTWORK_COLORS,
+        // Footer Icon Backgrounds
+        KEY_FOOTER_ICON_BACKGROUND,
+        KEY_FOOTER_OUTER_SPACING,
+        KEY_FOOTER_OUTER_CORNER,
+        KEY_FOOTER_INNER_CORNER,
+        KEY_FOOTER_SPACING,
+        // Header & Status Backgrounds
+        KEY_DATE_BACKGROUND_ENABLED,
+        KEY_DATE_BACKGROUND_CORNER,
+        KEY_BATTERY_BACKGROUND_ENABLED,
+        KEY_BATTERY_BACKGROUND_CORNER,
+        KEY_CLOCK_BACKGROUND_ENABLED,
+        KEY_CLOCK_BACKGROUND_CORNER,
+        KEY_CARRIER_BACKGROUND_ENABLED,
+        KEY_CARRIER_BACKGROUND_CORNER,
+        // Page Indicator Style & Geometry
+        KEY_QS_PAGE_INDICATOR_STYLE,
+        KEY_PI_ACTIVE_LINE_THICKNESS,
+        KEY_PI_INACTIVE_LINE_THICKNESS,
+        KEY_PI_ACTIVE_LINE_WIDTH,
+        KEY_PI_INACTIVE_LINE_WIDTH,
+        KEY_PI_ACTIVE_DOT_RADIUS,
+        KEY_PI_INACTIVE_DOT_RADIUS,
+        KEY_PI_ACTIVE_SLIDING_THICKNESS,
+        KEY_PI_INACTIVE_SLIDING_THICKNESS,
+        // Header / Footer / Carrier / Drag Handle Tweaks
+        KEY_DATE_POSITION,
+        KEY_SHOW_DATE_IN_QQS_HEADER,
+        KEY_EDIT_BUTTON_POSITION,
+        KEY_MOVE_COLLAPSE_TO_QQS_FOOTER,
+        "battery_percentage_location",
+        "settings_icon_location",
+        KEY_HIDE_QQS_DRAG_HANDLE,
+        KEY_HIDE_QQS_EMPTY_NOTIF_LABELS,
+        KEY_DRAG_HANDLE_VERTICAL_OFFSET,
+        KEY_DRAG_HANDLE_LENGTH,
+        KEY_SHOW_CARRIER,
+        KEY_SHOW_CARRIER_DIVIDER,
+        KEY_CARRIER_DIVIDER_AS_LINE,
+        KEY_HIDE_CARRIER_IN_EXPANDED,
+        // Animations
+        KEY_ANIMATION_SPEED_SCALE,
+        KEY_DISABLE_PANEL_ANIMATIONS,
+        // Element Monet Colors
+        KEY_DISABLE_MONET_NOTIF_TEXT,
+        KEY_ELEM_SURFACE_BG_TERTIARY,
+        KEY_ELEM_PANEL_CONTAINER_TERTIARY,
+        KEY_ELEM_NOTIF_CONTAINER_TERTIARY,
+        KEY_ELEM_HEADER_GRADIENT_TERTIARY,
+        KEY_ELEM_QS_TILES_TERTIARY,
+        KEY_ELEM_INACTIVE_TILES_TERTIARY,
+        KEY_ELEM_INACTIVE_TILES_PRIMARY,
+        KEY_ELEM_SLIDERS_TERTIARY,
+        KEY_ELEM_MISC_ELEMENTS_TERTIARY,
+        KEY_ELEM_CLEAR_ALL_TERTIARY,
+        KEY_ELEM_SURFACE_BG_HUE, KEY_ELEM_SURFACE_BG_SAT, KEY_ELEM_SURFACE_BG_VAL,
+        KEY_ELEM_PANEL_CONTAINER_HUE, KEY_ELEM_PANEL_CONTAINER_SAT, KEY_ELEM_PANEL_CONTAINER_VAL,
+        KEY_ELEM_HEADER_GRADIENT_HUE, KEY_ELEM_HEADER_GRADIENT_SAT, KEY_ELEM_HEADER_GRADIENT_VAL,
+        KEY_ELEM_QS_TILES_HUE, KEY_ELEM_QS_TILES_SAT, KEY_ELEM_QS_TILES_VAL,
+        KEY_ELEM_INACTIVE_TILES_HUE, KEY_ELEM_INACTIVE_TILES_SAT, KEY_ELEM_INACTIVE_TILES_VAL,
+        KEY_ELEM_SLIDERS_HUE, KEY_ELEM_SLIDERS_SAT, KEY_ELEM_SLIDERS_VAL,
+        KEY_ELEM_MISC_ELEMENTS_HUE, KEY_ELEM_MISC_ELEMENTS_SAT, KEY_ELEM_MISC_ELEMENTS_VAL,
+        KEY_ELEM_CLEAR_ALL_HUE, KEY_ELEM_CLEAR_ALL_SAT, KEY_ELEM_CLEAR_ALL_VAL
+    )
+
+    private fun stripStylePrefix(key: String): String {
+        for (style in QsPanelStyle.entries) {
+            val prefix = "style_${style.id}_"
+            if (key.startsWith(prefix)) {
+                return key.removePrefix(prefix)
+            }
+        }
+        return key
+    }
+
+    fun isIntPrefKey(key: String): Boolean {
+        val baseKey = stripStylePrefix(key)
+        return baseKey in INT_BASE_KEYS || baseKey.contains("custom_color")
+    }
+
+    fun writeJsonValueToEditor(editor: android.content.SharedPreferences.Editor, key: String, value: Any) {
+        when (value) {
+            is Boolean -> editor.putBoolean(key, value)
+            is Number -> {
+                if (isIntPrefKey(key)) {
+                    editor.putInt(key, value.toInt())
+                } else {
+                    editor.putFloat(key, value.toFloat())
+                }
+            }
+            is String -> editor.putString(key, value)
+            is org.json.JSONArray -> {
+                val set = mutableSetOf<String>()
+                for (i in 0 until value.length()) {
+                    set.add(value.getString(i))
+                }
+                editor.putStringSet(key, set)
+            }
+        }
+    }
+
+    fun clearQsDesignAndTweaksFromEditor(
+        editor: android.content.SharedPreferences.Editor,
+        existingKeys: Set<String>
+    ) {
+        for (key in existingKeys) {
+            if (key in THEME_MANAGED_KEYS ||
+                key.startsWith("elem_") ||
+                key.startsWith("style_")
+            ) {
+                editor.remove(key)
+            }
+        }
+    }
+
+    /**
+     * Ensures every QS Design and QS Tweaks setting (including untouched defaults and current style-scoped keys)
+     * is explicitly populated into [settingsJson] when saving or updating a theme.
+     */
+    fun populateAllQsDesignAndTweaksToJson(context: Context, settingsJson: org.json.JSONObject) {
+        saveStylePreferences(context, _panelStyle.value)
+
+        // Theme / Style / Background / Blur
+        settingsJson.put(KEY_THEME_MODE, _themeMode.value.id)
+        settingsJson.put(KEY_PANEL_STYLE, _panelStyle.value.id)
+        settingsJson.put(KEY_ANDROID_OREO_STYLE, _panelStyle.value == QsPanelStyle.ANDROID_OREO)
+        _qsBackgroundColor.value?.let { settingsJson.put(KEY_QS_BACKGROUND_COLOR, it) }
+        _qsPanelBackgroundColor.value?.let { settingsJson.put(KEY_QS_PANEL_BACKGROUND_COLOR, it) }
+        settingsJson.put(KEY_QS_BACKGROUND_CORNER, _qsBackgroundCorner.value.toDouble())
+        settingsJson.put(KEY_GLASS_BACKDROP_MODE, _glassBackdropMode.value.id)
+        settingsJson.put(KEY_ENABLE_CONTAINER_BLUR, _enableContainerBlur.value)
+        settingsJson.put(KEY_BLUR_ONLY_BEHIND_QS_CARD, _blurOnlyBehindQsCard.value)
+        settingsJson.put(KEY_ENABLE_NOTIFICATION_BLUR, _enableNotificationBlur.value)
+        settingsJson.put(KEY_CONTAINER_BLUR_SENSITIVITY_DP, _containerBlurRadiusDp.value.toDouble())
+        settingsJson.put(KEY_CONTAINER_BLUR_TRANSPARENCY, _containerBlurTransparency.value.toDouble())
+        settingsJson.put(KEY_ENABLE_GLASS_REFRACTION, _enableGlassRefraction.value)
+        settingsJson.put(KEY_GLASS_REFRACTION_SENSITIVITY, _glassRefractionSensitivity.value.toDouble())
+        settingsJson.put(KEY_REFRACTION_STYLE, _refractionStyle.value.id)
+        settingsJson.put(KEY_GLASS_PERFORMANCE_MODE, _glassPerformanceMode.value)
+        settingsJson.put(KEY_DIAMOND_CROSSED_CUT, _diamondCrossedCut.value)
+        settingsJson.put(KEY_DYNAMIC_REFRACTION, _dynamicRefraction.value)
+        RefractionStyle.entries.forEach { st ->
+            settingsJson.put(refractionSensitivityKey(st), (_refractionStyleSensitivities.value[st] ?: st.defaultSensitivity).toDouble())
+            settingsJson.put(refractionScaleKey(st), (_refractionStyleScales.value[st] ?: st.defaultScale).toDouble())
+            settingsJson.put(refractionDispersionKey(st), (_refractionStyleDispersions.value[st] ?: st.defaultDispersion).toDouble())
+            settingsJson.put(refractionCustomParamKey(st), (_refractionStyleCustomParams.value[st] ?: st.defaultCustomParam).toDouble())
+        }
+
+        // Grid / QQS / Tiles / Fonts / Labels
+        settingsJson.put(KEY_GRID_LAYOUT, _gridLayout.value.id)
+        settingsJson.put(KEY_QQS_TILE_SIZE, _qqsTileSize.value)
+        settingsJson.put(KEY_QQS_TILE_COUNT, _qqsTileCount.value)
+        settingsJson.put(KEY_ENABLE_QQS_HORIZONTAL_SCROLL, _enableQqsHorizontalScroll.value)
+        settingsJson.put(KEY_QS_TILE_LABEL_FONT_SIZE, _qsTileLabelFontSize.value.toDouble())
+        settingsJson.put(KEY_QS_TILE_SUBTITLE_FONT_SIZE, _qsTileSubtitleFontSize.value.toDouble())
+        settingsJson.put(KEY_HIDE_DATE_IN_EXPANDED, _hideDateInExpanded.value)
+        settingsJson.put(KEY_DISABLE_LABELS_IN_EXPANDED, _disableLabelsInExpanded.value)
+
+        // Shapes, Outlines, Gradients & Rim
+        settingsJson.put(KEY_ENABLE_LEGACY_TILE_SHAPES, _enableLegacyTileShapes.value)
+        settingsJson.put(KEY_ENABLED_TILE_SHAPE, _enabledTileShapeId.value)
+        settingsJson.put(KEY_DISABLED_TILE_SHAPE, _disabledTileShapeId.value)
+        settingsJson.put(KEY_TILE_SHAPE, _enabledTileShapeId.value)
+        settingsJson.put(KEY_ACTIVE_SQUARE_SHAPE, _activeSquareShape.value)
+        settingsJson.put(KEY_COMPLICATION_TILE_SHAPE, _complicationTileShapeId.value)
+        settingsJson.put(KEY_INACTIVE_COMPLICATION_TILE_SHAPE, _inactiveComplicationTileShapeId.value)
+        settingsJson.put(KEY_COMPLICATION_ARC_THICKNESS, _complicationArcThicknessDp.value.toDouble())
+        settingsJson.put(KEY_TILE_OUTLINE_ENABLED, _tileOutlineEnabled.value)
+        settingsJson.put(KEY_TILE_OUTLINE_THICKNESS, _tileOutlineThicknessDp.value.toDouble())
+        settingsJson.put(KEY_COMPLICATION_OUTLINE_ENABLED, _complicationOutlineEnabled.value)
+        settingsJson.put(KEY_SHOW_QS_TILE_GRADIENT, _showQsTileGradient.value)
+        settingsJson.put(KEY_ENABLE_PANEL_TOP_RIM, _enablePanelTopRim.value)
+        settingsJson.put(KEY_ENABLE_TILE_TOP_RIM, _enableTileTopRim.value)
+        settingsJson.put(KEY_TOP_RIM_ALPHA, _topRimAlpha.value.toDouble())
+
+        // QQS 2x1 Complications & Header Complications
+        settingsJson.put(KEY_ENABLE_QQS_COMPLICATIONS_ROW, _enableQqsComplicationsRow.value)
+        settingsJson.put(KEY_QQS_2X1_COMPLICATION_IDS, _qqs2x1ComplicationIds.value.joinToString(","))
+        settingsJson.put(KEY_QQS_2X1_HORIZONTAL_LINE, _qqs2x1HorizontalLine.value)
+        settingsJson.put(KEY_QQS_2X1_PERIMETER_PROGRESS, _qqs2x1PerimeterProgress.value)
+        settingsJson.put(KEY_QQS_2X1_ACTIVE_CORNER_DP, _qqs2x1ActiveCornerDp.value.toDouble())
+        settingsJson.put(KEY_QQS_2X1_INACTIVE_CORNER_DP, _qqs2x1InactiveCornerDp.value.toDouble())
+        settingsJson.put(KEY_QQS_2X1_TILE_HEIGHT_DP, _qqs2x1TileHeightDp.value)
+        settingsJson.put(KEY_SHOW_HEADER_COMPLICATIONS, _showHeaderComplications.value)
+        settingsJson.put(KEY_COMPLICATION_SUBLINE_PLACEMENT, _complicationSublinePlacement.value.id)
+
+        // Header Image, Monet Gradient & Surface Background
+        settingsJson.put(KEY_SHOW_CUSTOM_HEADER_IMAGE, _showCustomHeaderImage.value)
+        settingsJson.put(KEY_CUSTOM_HEADER_IMAGE_URI, _customHeaderImageUri.value)
+        settingsJson.put(KEY_CUSTOM_HEADER_IMAGE_TITLE, _customHeaderImageTitle.value)
+        settingsJson.put(KEY_CUSTOM_HEADER_IMAGE_HEIGHT, _customHeaderImageHeight.value.toDouble())
+        settingsJson.put(KEY_CUSTOM_HEADER_IMAGE_OPACITY, _customHeaderImageOpacity.value.toDouble())
+        settingsJson.put(KEY_SHOW_CUSTOM_HEADER_MONET_GRADIENT, _showCustomHeaderMonetGradient.value)
+        settingsJson.put(KEY_CUSTOM_HEADER_MONET_GRADIENT_HEIGHT, _customHeaderMonetGradientHeight.value.toDouble())
+        settingsJson.put(KEY_SHOW_MONET_SURFACE_BACKGROUND, _showMonetSurfaceBackground.value)
+        settingsJson.put(KEY_MONET_SURFACE_TRANSPARENCY, _monetSurfaceTransparency.value.toDouble())
+
+        // Brightness & Sliders
+        settingsJson.put(KEY_BRIGHTNESS_AT_BOTTOM, _brightnessAtBottom.value)
+        settingsJson.put(KEY_BRIGHTNESS_IN_QQS, _brightnessInQqs.value)
+        settingsJson.put(KEY_HIDE_BRIGHTNESS_PERCENTAGE, _hideBrightnessPercentage.value)
+        settingsJson.put(KEY_HIDE_BRIGHTNESS_ICON, _hideBrightnessIcon.value)
+        settingsJson.put(KEY_SHOW_BRIGHTNESS_PLUS_MINUS, _showBrightnessPlusMinus.value)
+        settingsJson.put(KEY_SHOW_BRIGHTNESS_CONTROLS_BACKGROUND, _showBrightnessControlsBackground.value)
+        settingsJson.put(KEY_SHOW_BRIGHTNESS_GRADIENT, _showBrightnessGradient.value)
+        settingsJson.put(KEY_MIN_BRIGHTNESS, _minBrightness.value)
+        settingsJson.put(KEY_MAX_BRIGHTNESS, _maxBrightness.value)
+        settingsJson.put(KEY_WAVY_PROGRESS_BARS, _wavyProgressBars.value)
+        settingsJson.put(KEY_PROGRESS_BAR_STYLE, _progressBarStyle.value.id)
+        settingsJson.put(KEY_SLIDER_SYNC_ALL, _sliderSyncAll.value)
+        settingsJson.put(KEY_BRIGHTNESS_SLIDER_STYLE, _brightnessSliderStyle.value.id)
+        settingsJson.put(KEY_VOLUME_SLIDER_STYLE, _volumeSliderStyle.value.id)
+        settingsJson.put(KEY_MEDIA_SLIDER_STYLE, _mediaSliderStyle.value.id)
+        settingsJson.put(KEY_WAVY_THICKNESS, _wavyThickness.value.toDouble())
+        settingsJson.put(KEY_WAVY_WOBBLINESS, _wavyWobbliness.value.toDouble())
+        settingsJson.put(KEY_WAVY_WAVELENGTH, _wavyWavelength.value.toDouble())
+        settingsJson.put(KEY_WAVY_THUMB_RADIUS, _wavyThumbRadius.value.toDouble())
+        settingsJson.put(KEY_WAVY_SPEED, _wavySpeed.value)
+        _sliderInactiveTrackThickness.value?.let { settingsJson.put(KEY_SLIDER_INACTIVE_TRACK_THICKNESS, it.toDouble()) }
+        settingsJson.put(KEY_SLIDER_CORNER_RADIUS, _sliderCornerRadius.value.toDouble())
+        settingsJson.put(KEY_A12_INACTIVE_THICKNESS, _a12InactiveTrackThickness.value.toDouble())
+        settingsJson.put(KEY_A12_CORNER_RADIUS, _a12CornerRadius.value.toDouble())
+        settingsJson.put(KEY_WAVY_INACTIVE_THICKNESS, _wavyInactiveTrackThickness.value.toDouble())
+        settingsJson.put(KEY_WAVY_CORNER_RADIUS, _wavyCornerRadius.value.toDouble())
+        settingsJson.put(KEY_STRAIGHT_THICKNESS, _straightThickness.value.toDouble())
+        settingsJson.put(KEY_STRAIGHT_INACTIVE_THICKNESS, _straightInactiveTrackThickness.value.toDouble())
+        settingsJson.put(KEY_STRAIGHT_CORNER_RADIUS, _straightCornerRadius.value.toDouble())
+        settingsJson.put(KEY_STRAIGHT_THUMB_RADIUS, _straightThumbRadius.value.toDouble())
+        settingsJson.put(KEY_M3_TRACK_HEIGHT, _m3TrackHeight.value.toDouble())
+        settingsJson.put(KEY_M3_INACTIVE_TRACK_HEIGHT, _m3InactiveTrackHeight.value.toDouble())
+        settingsJson.put(KEY_M3_OUTER_CORNER_RADIUS, _m3OuterCornerRadius.value.toDouble())
+        settingsJson.put(KEY_M3_INNER_CORNER_RADIUS, _m3InnerCornerRadius.value.toDouble())
+        settingsJson.put(KEY_M3_THUMB_WIDTH, _m3ThumbWidth.value.toDouble())
+        settingsJson.put(KEY_M3_THUMB_HEIGHT, _m3ThumbHeight.value.toDouble())
+        settingsJson.put(KEY_M3_THUMB_GAP, _m3ThumbGap.value.toDouble())
+        settingsJson.put(KEY_M3_SHOW_STOP_INDICATOR, _m3ShowStopIndicator.value)
+
+        // Panel Corners & Shadows
+        settingsJson.put(KEY_PANEL_GLOBAL_CORNER_ENABLED, _panelGlobalCornerEnabled.value)
+        settingsJson.put(KEY_PANEL_OUTER_CORNER, _panelOuterCorner.value.toDouble())
+        settingsJson.put(KEY_PANEL_INNER_CORNER, _panelInnerCorner.value.toDouble())
+        settingsJson.put(KEY_ENABLE_PANEL_SHADOWS, _enablePanelShadows.value)
+        settingsJson.put(KEY_PANEL_SHADOW_ELEVATION, _panelShadowElevation.value.toDouble())
+        settingsJson.put(KEY_PANEL_SHADOW_OFFSET_Y, _panelShadowOffsetY.value.toDouble())
+        settingsJson.put(KEY_PANEL_SHADOW_ALPHA, _panelShadowAlpha.value.toDouble())
+
+        // Clear All FAB & Button
+        settingsJson.put(KEY_USE_CLEAR_ALL_FAB, _useClearAllFab.value)
+        settingsJson.put(KEY_CLEAR_ALL_FAB_POSITION, _clearAllFabPosition.value.id)
+        settingsJson.put(KEY_CLEAR_ALL_FAB_SHAPE, _clearAllFabShape.value.id)
+        settingsJson.put(KEY_CLEAR_ALL_FAB_SHAPE_ID, _clearAllFabShapeId.value)
+        settingsJson.put(KEY_CLEAR_ALL_FAB_ICON, _clearAllFabIcon.value.id)
+        settingsJson.put(KEY_CLEAR_ALL_FAB_OFFSET_X, _clearAllFabOffsetX.value.toDouble())
+        settingsJson.put(KEY_CLEAR_ALL_FAB_OFFSET_Y, _clearAllFabOffsetY.value.toDouble())
+        settingsJson.put(KEY_CLEAR_ALL_FAB_SIZE, _clearAllFabSize.value)
+        settingsJson.put(KEY_DISABLE_CLEAR_ALL_BG, _disableClearAllBackground.value)
+        settingsJson.put(KEY_DISABLE_CLEAR_ALL_LABEL, _disableClearAllLabel.value)
+        settingsJson.put(KEY_CLEAR_ALL_ICON_SIZE, _clearAllIconSize.value)
+
+        // Media Artwork & Notification Container
+        settingsJson.put(KEY_FORCE_SHOW_MEDIA_PREVIEW, _forceShowMediaPreview.value)
+        settingsJson.put(KEY_ENDLESS_ROOT_MODE, _endlessRootMode.value)
+        settingsJson.put(KEY_SHOW_MEDIA_IN_NOTIFICATION_CONTAINER, _showMediaInNotificationContainer.value)
+        settingsJson.put(KEY_MEDIA_NOTIFICATION_STYLE, _mediaNotificationStyle.value.id)
+        settingsJson.put(KEY_USE_MEDIA_ARTWORK_COLORS, _useMediaArtworkColors.value)
+
+        // Footer Icon Backgrounds
+        settingsJson.put(KEY_FOOTER_ICON_BACKGROUND, _footerIconBackground.value)
+        settingsJson.put(KEY_FOOTER_OUTER_SPACING, _footerOuterSpacing.value)
+        settingsJson.put(KEY_FOOTER_OUTER_CORNER, _footerOuterCorner.value.toDouble())
+        settingsJson.put(KEY_FOOTER_INNER_CORNER, _footerInnerCorner.value.toDouble())
+        settingsJson.put(KEY_FOOTER_SPACING, _footerSpacing.value.toDouble())
+
+        // Header & Status Backgrounds
+        settingsJson.put(KEY_DATE_BACKGROUND_ENABLED, _dateBackgroundEnabled.value)
+        settingsJson.put(KEY_DATE_BACKGROUND_CORNER, _dateBackgroundCorner.value.toDouble())
+        settingsJson.put(KEY_BATTERY_BACKGROUND_ENABLED, _batteryBackgroundEnabled.value)
+        settingsJson.put(KEY_BATTERY_BACKGROUND_CORNER, _batteryBackgroundCorner.value.toDouble())
+        settingsJson.put(KEY_CLOCK_BACKGROUND_ENABLED, _clockBackgroundEnabled.value)
+        settingsJson.put(KEY_CLOCK_BACKGROUND_CORNER, _clockBackgroundCorner.value.toDouble())
+        settingsJson.put(KEY_CARRIER_BACKGROUND_ENABLED, _carrierBackgroundEnabled.value)
+        settingsJson.put(KEY_CARRIER_BACKGROUND_CORNER, _carrierBackgroundCorner.value.toDouble())
+
+        // Page Indicator Style & Geometry
+        settingsJson.put(KEY_QS_PAGE_INDICATOR_STYLE, _qsPageIndicatorStyle.value.id)
+        settingsJson.put(KEY_PI_ACTIVE_LINE_THICKNESS, _piActiveLineThickness.value.toDouble())
+        settingsJson.put(KEY_PI_INACTIVE_LINE_THICKNESS, _piInactiveLineThickness.value.toDouble())
+        settingsJson.put(KEY_PI_ACTIVE_LINE_WIDTH, _piActiveLineWidth.value.toDouble())
+        settingsJson.put(KEY_PI_INACTIVE_LINE_WIDTH, _piInactiveLineWidth.value.toDouble())
+        settingsJson.put(KEY_PI_ACTIVE_DOT_RADIUS, _piActiveDotRadius.value.toDouble())
+        settingsJson.put(KEY_PI_INACTIVE_DOT_RADIUS, _piInactiveDotRadius.value.toDouble())
+        settingsJson.put(KEY_PI_ACTIVE_SLIDING_THICKNESS, _piActiveSlidingThickness.value.toDouble())
+        settingsJson.put(KEY_PI_INACTIVE_SLIDING_THICKNESS, _piInactiveSlidingThickness.value.toDouble())
+
+        // Header / Footer / Carrier / Drag Handle Tweaks
+        settingsJson.put(KEY_DATE_POSITION, _datePosition.value.id)
+        settingsJson.put(KEY_SHOW_DATE_IN_QQS_HEADER, _showDateInQqsHeader.value)
+        settingsJson.put(KEY_EDIT_BUTTON_POSITION, _editButtonPosition.value.id)
+        settingsJson.put(KEY_MOVE_COLLAPSE_TO_QQS_FOOTER, _moveCollapseToQqsFooter.value)
+        settingsJson.put("battery_percentage_location", _batteryPercentageLocation.value.id)
+        settingsJson.put("settings_icon_location", _settingsIconLocation.value.id)
+        settingsJson.put(KEY_HIDE_QQS_DRAG_HANDLE, _hideQqsDragHandle.value)
+        settingsJson.put(KEY_HIDE_QQS_EMPTY_NOTIF_LABELS, _hideQqsEmptyNotifLabels.value)
+        settingsJson.put(KEY_DRAG_HANDLE_VERTICAL_OFFSET, _dragHandleVerticalOffset.value.toDouble())
+        settingsJson.put(KEY_DRAG_HANDLE_LENGTH, _dragHandleLength.value.toDouble())
+        settingsJson.put(KEY_SHOW_CARRIER, _showCarrier.value)
+        settingsJson.put(KEY_SHOW_CARRIER_DIVIDER, _showCarrierDivider.value)
+        settingsJson.put(KEY_CARRIER_DIVIDER_AS_LINE, _carrierDividerAsLine.value)
+        settingsJson.put(KEY_HIDE_CARRIER_IN_EXPANDED, _hideCarrierInExpanded.value)
+
+        // Animations
+        settingsJson.put(KEY_ANIMATION_SPEED_SCALE, _animationSpeedScale.value.toDouble())
+        settingsJson.put(KEY_DISABLE_PANEL_ANIMATIONS, _disablePanelAnimations.value)
+
+        // Per-Element Monet Colors
+        settingsJson.put(KEY_DISABLE_MONET_NOTIF_TEXT, _disableMonetNotifText.value)
+        settingsJson.put(KEY_ELEM_NOTIF_CONTAINER_TERTIARY, _notifContainerColorTertiary.value)
+        settingsJson.put(KEY_ELEM_SURFACE_BG_TERTIARY_LIGHT, _surfaceBgColorTertiaryLight.value)
+        settingsJson.put(KEY_ELEM_SURFACE_BG_TERTIARY_DARK, _surfaceBgColorTertiaryDark.value)
+        settingsJson.put(KEY_ELEM_PANEL_CONTAINER_TERTIARY_LIGHT, _panelContainerColorTertiaryLight.value)
+        settingsJson.put(KEY_ELEM_PANEL_CONTAINER_TERTIARY_DARK, _panelContainerColorTertiaryDark.value)
+        settingsJson.put(KEY_ELEM_HEADER_GRADIENT_TERTIARY_LIGHT, _headerGradientColorTertiaryLight.value)
+        settingsJson.put(KEY_ELEM_HEADER_GRADIENT_TERTIARY_DARK, _headerGradientColorTertiaryDark.value)
+        settingsJson.put(KEY_ELEM_QS_TILES_TERTIARY_LIGHT, _qsTilesColorTertiaryLight.value)
+        settingsJson.put(KEY_ELEM_QS_TILES_TERTIARY_DARK, _qsTilesColorTertiaryDark.value)
+        settingsJson.put(KEY_ELEM_INACTIVE_TILES_TERTIARY_LIGHT, _inactiveTilesColorTertiaryLight.value)
+        settingsJson.put(KEY_ELEM_INACTIVE_TILES_TERTIARY_DARK, _inactiveTilesColorTertiaryDark.value)
+        settingsJson.put(KEY_ELEM_INACTIVE_TILES_PRIMARY_LIGHT, _inactiveTilesColorPrimaryLight.value)
+        settingsJson.put(KEY_ELEM_INACTIVE_TILES_PRIMARY_DARK, _inactiveTilesColorPrimaryDark.value)
+        settingsJson.put(KEY_ELEM_SLIDERS_TERTIARY_LIGHT, _slidersColorTertiaryLight.value)
+        settingsJson.put(KEY_ELEM_SLIDERS_TERTIARY_DARK, _slidersColorTertiaryDark.value)
+        settingsJson.put(KEY_ELEM_MISC_ELEMENTS_TERTIARY_LIGHT, _miscElementsColorTertiaryLight.value)
+        settingsJson.put(KEY_ELEM_MISC_ELEMENTS_TERTIARY_DARK, _miscElementsColorTertiaryDark.value)
+        settingsJson.put(KEY_ELEM_CLEAR_ALL_TERTIARY_LIGHT, _clearAllColorTertiaryLight.value)
+        settingsJson.put(KEY_ELEM_CLEAR_ALL_TERTIARY_DARK, _clearAllColorTertiaryDark.value)
+
+        settingsJson.put(KEY_ELEM_SURFACE_BG_HUE_LIGHT, _surfaceBgHueLight.value.toDouble())
+        settingsJson.put(KEY_ELEM_SURFACE_BG_SAT_LIGHT, _surfaceBgSatLight.value.toDouble())
+        settingsJson.put(KEY_ELEM_SURFACE_BG_VAL_LIGHT, _surfaceBgValLight.value.toDouble())
+        settingsJson.put(KEY_ELEM_SURFACE_BG_HUE_DARK, _surfaceBgHueDark.value.toDouble())
+        settingsJson.put(KEY_ELEM_SURFACE_BG_SAT_DARK, _surfaceBgSatDark.value.toDouble())
+        settingsJson.put(KEY_ELEM_SURFACE_BG_VAL_DARK, _surfaceBgValDark.value.toDouble())
+        settingsJson.put(KEY_ELEM_SURFACE_BG_USE_CUSTOM_LIGHT, _surfaceBgUseCustomLight.value)
+        settingsJson.put(KEY_ELEM_SURFACE_BG_USE_CUSTOM_DARK, _surfaceBgUseCustomDark.value)
+        settingsJson.put(KEY_ELEM_SURFACE_BG_CUSTOM_COLOR_LIGHT, _surfaceBgCustomColorLight.value)
+        settingsJson.put(KEY_ELEM_SURFACE_BG_CUSTOM_COLOR_DARK, _surfaceBgCustomColorDark.value)
+        settingsJson.put(KEY_ELEM_SURFACE_BG_MODE_LIGHT, _surfaceBgColorModeLight.value.id)
+        settingsJson.put(KEY_ELEM_SURFACE_BG_MODE_DARK, _surfaceBgColorModeDark.value.id)
+
+        settingsJson.put(KEY_ELEM_PANEL_CONTAINER_HUE_LIGHT, _panelContainerHueLight.value.toDouble())
+        settingsJson.put(KEY_ELEM_PANEL_CONTAINER_SAT_LIGHT, _panelContainerSatLight.value.toDouble())
+        settingsJson.put(KEY_ELEM_PANEL_CONTAINER_VAL_LIGHT, _panelContainerValLight.value.toDouble())
+        settingsJson.put(KEY_ELEM_PANEL_CONTAINER_HUE_DARK, _panelContainerHueDark.value.toDouble())
+        settingsJson.put(KEY_ELEM_PANEL_CONTAINER_SAT_DARK, _panelContainerSatDark.value.toDouble())
+        settingsJson.put(KEY_ELEM_PANEL_CONTAINER_VAL_DARK, _panelContainerValDark.value.toDouble())
+        settingsJson.put(KEY_ELEM_PANEL_CONTAINER_USE_CUSTOM_LIGHT, _panelContainerUseCustomLight.value)
+        settingsJson.put(KEY_ELEM_PANEL_CONTAINER_USE_CUSTOM_DARK, _panelContainerUseCustomDark.value)
+        settingsJson.put(KEY_ELEM_PANEL_CONTAINER_CUSTOM_COLOR_LIGHT, _panelContainerCustomColorLight.value)
+        settingsJson.put(KEY_ELEM_PANEL_CONTAINER_CUSTOM_COLOR_DARK, _panelContainerCustomColorDark.value)
+        settingsJson.put(KEY_ELEM_PANEL_CONTAINER_MODE_LIGHT, _panelContainerColorModeLight.value.id)
+        settingsJson.put(KEY_ELEM_PANEL_CONTAINER_MODE_DARK, _panelContainerColorModeDark.value.id)
+
+        settingsJson.put(KEY_ELEM_HEADER_GRADIENT_HUE_LIGHT, _headerGradientHueLight.value.toDouble())
+        settingsJson.put(KEY_ELEM_HEADER_GRADIENT_SAT_LIGHT, _headerGradientSatLight.value.toDouble())
+        settingsJson.put(KEY_ELEM_HEADER_GRADIENT_VAL_LIGHT, _headerGradientValLight.value.toDouble())
+        settingsJson.put(KEY_ELEM_HEADER_GRADIENT_HUE_DARK, _headerGradientHueDark.value.toDouble())
+        settingsJson.put(KEY_ELEM_HEADER_GRADIENT_SAT_DARK, _headerGradientSatDark.value.toDouble())
+        settingsJson.put(KEY_ELEM_HEADER_GRADIENT_VAL_DARK, _headerGradientValDark.value.toDouble())
+        settingsJson.put(KEY_ELEM_HEADER_GRADIENT_USE_CUSTOM_LIGHT, _headerGradientUseCustomLight.value)
+        settingsJson.put(KEY_ELEM_HEADER_GRADIENT_USE_CUSTOM_DARK, _headerGradientUseCustomDark.value)
+        settingsJson.put(KEY_ELEM_HEADER_GRADIENT_CUSTOM_COLOR_LIGHT, _headerGradientCustomColorLight.value)
+        settingsJson.put(KEY_ELEM_HEADER_GRADIENT_CUSTOM_COLOR_DARK, _headerGradientCustomColorDark.value)
+        settingsJson.put(KEY_ELEM_HEADER_GRADIENT_MODE_LIGHT, _headerGradientColorModeLight.value.id)
+        settingsJson.put(KEY_ELEM_HEADER_GRADIENT_MODE_DARK, _headerGradientColorModeDark.value.id)
+
+        settingsJson.put(KEY_ELEM_QS_TILES_HUE_LIGHT, _qsTilesHueLight.value.toDouble())
+        settingsJson.put(KEY_ELEM_QS_TILES_SAT_LIGHT, _qsTilesSatLight.value.toDouble())
+        settingsJson.put(KEY_ELEM_QS_TILES_VAL_LIGHT, _qsTilesValLight.value.toDouble())
+        settingsJson.put(KEY_ELEM_QS_TILES_HUE_DARK, _qsTilesHueDark.value.toDouble())
+        settingsJson.put(KEY_ELEM_QS_TILES_SAT_DARK, _qsTilesSatDark.value.toDouble())
+        settingsJson.put(KEY_ELEM_QS_TILES_VAL_DARK, _qsTilesValDark.value.toDouble())
+        settingsJson.put(KEY_ELEM_QS_TILES_USE_CUSTOM_LIGHT, _qsTilesUseCustomLight.value)
+        settingsJson.put(KEY_ELEM_QS_TILES_USE_CUSTOM_DARK, _qsTilesUseCustomDark.value)
+        settingsJson.put(KEY_ELEM_QS_TILES_CUSTOM_COLOR_LIGHT, _qsTilesCustomColorLight.value)
+        settingsJson.put(KEY_ELEM_QS_TILES_CUSTOM_COLOR_DARK, _qsTilesCustomColorDark.value)
+        settingsJson.put(KEY_ELEM_QS_TILES_MODE_LIGHT, _qsTilesColorModeLight.value.id)
+        settingsJson.put(KEY_ELEM_QS_TILES_MODE_DARK, _qsTilesColorModeDark.value.id)
+
+        settingsJson.put(KEY_ELEM_INACTIVE_TILES_HUE_LIGHT, _inactiveTilesHueLight.value.toDouble())
+        settingsJson.put(KEY_ELEM_INACTIVE_TILES_SAT_LIGHT, _inactiveTilesSatLight.value.toDouble())
+        settingsJson.put(KEY_ELEM_INACTIVE_TILES_VAL_LIGHT, _inactiveTilesValLight.value.toDouble())
+        settingsJson.put(KEY_ELEM_INACTIVE_TILES_HUE_DARK, _inactiveTilesHueDark.value.toDouble())
+        settingsJson.put(KEY_ELEM_INACTIVE_TILES_SAT_DARK, _inactiveTilesSatDark.value.toDouble())
+        settingsJson.put(KEY_ELEM_INACTIVE_TILES_VAL_DARK, _inactiveTilesValDark.value.toDouble())
+        settingsJson.put(KEY_ELEM_INACTIVE_TILES_USE_CUSTOM_LIGHT, _inactiveTilesUseCustomLight.value)
+        settingsJson.put(KEY_ELEM_INACTIVE_TILES_USE_CUSTOM_DARK, _inactiveTilesUseCustomDark.value)
+        settingsJson.put(KEY_ELEM_INACTIVE_TILES_CUSTOM_COLOR_LIGHT, _inactiveTilesCustomColorLight.value)
+        settingsJson.put(KEY_ELEM_INACTIVE_TILES_CUSTOM_COLOR_DARK, _inactiveTilesCustomColorDark.value)
+        settingsJson.put(KEY_ELEM_INACTIVE_TILES_MODE_LIGHT, _inactiveTilesColorModeLight.value.id)
+        settingsJson.put(KEY_ELEM_INACTIVE_TILES_MODE_DARK, _inactiveTilesColorModeDark.value.id)
+
+        settingsJson.put(KEY_ELEM_SLIDERS_HUE_LIGHT, _slidersHueLight.value.toDouble())
+        settingsJson.put(KEY_ELEM_SLIDERS_SAT_LIGHT, _slidersSatLight.value.toDouble())
+        settingsJson.put(KEY_ELEM_SLIDERS_VAL_LIGHT, _slidersValLight.value.toDouble())
+        settingsJson.put(KEY_ELEM_SLIDERS_HUE_DARK, _slidersHueDark.value.toDouble())
+        settingsJson.put(KEY_ELEM_SLIDERS_SAT_DARK, _slidersSatDark.value.toDouble())
+        settingsJson.put(KEY_ELEM_SLIDERS_VAL_DARK, _slidersValDark.value.toDouble())
+        settingsJson.put(KEY_ELEM_SLIDERS_USE_CUSTOM_LIGHT, _slidersUseCustomLight.value)
+        settingsJson.put(KEY_ELEM_SLIDERS_USE_CUSTOM_DARK, _slidersUseCustomDark.value)
+        settingsJson.put(KEY_ELEM_SLIDERS_CUSTOM_COLOR_LIGHT, _slidersCustomColorLight.value)
+        settingsJson.put(KEY_ELEM_SLIDERS_CUSTOM_COLOR_DARK, _slidersCustomColorDark.value)
+        settingsJson.put(KEY_ELEM_SLIDERS_MODE_LIGHT, _slidersColorModeLight.value.id)
+        settingsJson.put(KEY_ELEM_SLIDERS_MODE_DARK, _slidersColorModeDark.value.id)
+
+        settingsJson.put(KEY_ELEM_MISC_ELEMENTS_HUE_LIGHT, _miscElementsHueLight.value.toDouble())
+        settingsJson.put(KEY_ELEM_MISC_ELEMENTS_SAT_LIGHT, _miscElementsSatLight.value.toDouble())
+        settingsJson.put(KEY_ELEM_MISC_ELEMENTS_VAL_LIGHT, _miscElementsValLight.value.toDouble())
+        settingsJson.put(KEY_ELEM_MISC_ELEMENTS_HUE_DARK, _miscElementsHueDark.value.toDouble())
+        settingsJson.put(KEY_ELEM_MISC_ELEMENTS_SAT_DARK, _miscElementsSatDark.value.toDouble())
+        settingsJson.put(KEY_ELEM_MISC_ELEMENTS_VAL_DARK, _miscElementsValDark.value.toDouble())
+        settingsJson.put(KEY_ELEM_MISC_ELEMENTS_USE_CUSTOM_LIGHT, _miscElementsUseCustomLight.value)
+        settingsJson.put(KEY_ELEM_MISC_ELEMENTS_USE_CUSTOM_DARK, _miscElementsUseCustomDark.value)
+        settingsJson.put(KEY_ELEM_MISC_ELEMENTS_CUSTOM_COLOR_LIGHT, _miscElementsCustomColorLight.value)
+        settingsJson.put(KEY_ELEM_MISC_ELEMENTS_CUSTOM_COLOR_DARK, _miscElementsCustomColorDark.value)
+        settingsJson.put(KEY_ELEM_MISC_ELEMENTS_MODE_LIGHT, _miscElementsColorModeLight.value.id)
+        settingsJson.put(KEY_ELEM_MISC_ELEMENTS_MODE_DARK, _miscElementsColorModeDark.value.id)
+
+        settingsJson.put(KEY_ELEM_CLEAR_ALL_HUE_LIGHT, _clearAllHueLight.value.toDouble())
+        settingsJson.put(KEY_ELEM_CLEAR_ALL_SAT_LIGHT, _clearAllSatLight.value.toDouble())
+        settingsJson.put(KEY_ELEM_CLEAR_ALL_VAL_LIGHT, _clearAllValLight.value.toDouble())
+        settingsJson.put(KEY_ELEM_CLEAR_ALL_HUE_DARK, _clearAllHueDark.value.toDouble())
+        settingsJson.put(KEY_ELEM_CLEAR_ALL_SAT_DARK, _clearAllSatDark.value.toDouble())
+        settingsJson.put(KEY_ELEM_CLEAR_ALL_VAL_DARK, _clearAllValDark.value.toDouble())
+        settingsJson.put(KEY_ELEM_CLEAR_ALL_USE_CUSTOM_LIGHT, _clearAllUseCustomLight.value)
+        settingsJson.put(KEY_ELEM_CLEAR_ALL_USE_CUSTOM_DARK, _clearAllUseCustomDark.value)
+        settingsJson.put(KEY_ELEM_CLEAR_ALL_CUSTOM_COLOR_LIGHT, _clearAllCustomColorLight.value)
+        settingsJson.put(KEY_ELEM_CLEAR_ALL_CUSTOM_COLOR_DARK, _clearAllCustomColorDark.value)
+        settingsJson.put(KEY_ELEM_CLEAR_ALL_MODE_LIGHT, _clearAllColorModeLight.value.id)
+        settingsJson.put(KEY_ELEM_CLEAR_ALL_MODE_DARK, _clearAllColorModeDark.value.id)
+
+        settingsJson.put(KEY_ELEM_ACTIVE_COMP_ARC_MODE_LIGHT, _activeCompArcModeLight.value.id)
+        settingsJson.put(KEY_ELEM_ACTIVE_COMP_ARC_MODE_DARK, _activeCompArcModeDark.value.id)
+        settingsJson.put(KEY_ELEM_ACTIVE_COMP_ARC_HUE_LIGHT, _activeCompArcHueLight.value.toDouble())
+        settingsJson.put(KEY_ELEM_ACTIVE_COMP_ARC_SAT_LIGHT, _activeCompArcSatLight.value.toDouble())
+        settingsJson.put(KEY_ELEM_ACTIVE_COMP_ARC_VAL_LIGHT, _activeCompArcValLight.value.toDouble())
+        settingsJson.put(KEY_ELEM_ACTIVE_COMP_ARC_HUE_DARK, _activeCompArcHueDark.value.toDouble())
+        settingsJson.put(KEY_ELEM_ACTIVE_COMP_ARC_SAT_DARK, _activeCompArcSatDark.value.toDouble())
+        settingsJson.put(KEY_ELEM_ACTIVE_COMP_ARC_VAL_DARK, _activeCompArcValDark.value.toDouble())
+        settingsJson.put(KEY_ELEM_ACTIVE_COMP_ARC_USE_CUSTOM_LIGHT, _activeCompArcUseCustomLight.value)
+        settingsJson.put(KEY_ELEM_ACTIVE_COMP_ARC_USE_CUSTOM_DARK, _activeCompArcUseCustomDark.value)
+        settingsJson.put(KEY_ELEM_ACTIVE_COMP_ARC_CUSTOM_COLOR_LIGHT, _activeCompArcCustomColorLight.value)
+        settingsJson.put(KEY_ELEM_ACTIVE_COMP_ARC_CUSTOM_COLOR_DARK, _activeCompArcCustomColorDark.value)
+
+        settingsJson.put(KEY_ELEM_INACTIVE_COMP_ARC_MODE_LIGHT, _inactiveCompArcModeLight.value.id)
+        settingsJson.put(KEY_ELEM_INACTIVE_COMP_ARC_MODE_DARK, _inactiveCompArcModeDark.value.id)
+        settingsJson.put(KEY_ELEM_INACTIVE_COMP_ARC_HUE_LIGHT, _inactiveCompArcHueLight.value.toDouble())
+        settingsJson.put(KEY_ELEM_INACTIVE_COMP_ARC_SAT_LIGHT, _inactiveCompArcSatLight.value.toDouble())
+        settingsJson.put(KEY_ELEM_INACTIVE_COMP_ARC_VAL_LIGHT, _inactiveCompArcValLight.value.toDouble())
+        settingsJson.put(KEY_ELEM_INACTIVE_COMP_ARC_HUE_DARK, _inactiveCompArcHueDark.value.toDouble())
+        settingsJson.put(KEY_ELEM_INACTIVE_COMP_ARC_SAT_DARK, _inactiveCompArcSatDark.value.toDouble())
+        settingsJson.put(KEY_ELEM_INACTIVE_COMP_ARC_VAL_DARK, _inactiveCompArcValDark.value.toDouble())
+        settingsJson.put(KEY_ELEM_INACTIVE_COMP_ARC_USE_CUSTOM_LIGHT, _inactiveCompArcUseCustomLight.value)
+        settingsJson.put(KEY_ELEM_INACTIVE_COMP_ARC_USE_CUSTOM_DARK, _inactiveCompArcUseCustomDark.value)
+        settingsJson.put(KEY_ELEM_INACTIVE_COMP_ARC_CUSTOM_COLOR_LIGHT, _inactiveCompArcCustomColorLight.value)
+        settingsJson.put(KEY_ELEM_INACTIVE_COMP_ARC_CUSTOM_COLOR_DARK, _inactiveCompArcCustomColorDark.value)
+
+        settingsJson.put(KEY_ELEM_COMP_ARC_TRACK_MODE_LIGHT, _compArcTrackModeLight.value.id)
+        settingsJson.put(KEY_ELEM_COMP_ARC_TRACK_MODE_DARK, _compArcTrackModeDark.value.id)
+        settingsJson.put(KEY_ELEM_COMP_ARC_TRACK_HUE_LIGHT, _compArcTrackHueLight.value.toDouble())
+        settingsJson.put(KEY_ELEM_COMP_ARC_TRACK_SAT_LIGHT, _compArcTrackSatLight.value.toDouble())
+        settingsJson.put(KEY_ELEM_COMP_ARC_TRACK_VAL_LIGHT, _compArcTrackValLight.value.toDouble())
+        settingsJson.put(KEY_ELEM_COMP_ARC_TRACK_HUE_DARK, _compArcTrackHueDark.value.toDouble())
+        settingsJson.put(KEY_ELEM_COMP_ARC_TRACK_SAT_DARK, _compArcTrackSatDark.value.toDouble())
+        settingsJson.put(KEY_ELEM_COMP_ARC_TRACK_VAL_DARK, _compArcTrackValDark.value.toDouble())
+        settingsJson.put(KEY_ELEM_COMP_ARC_TRACK_USE_CUSTOM_LIGHT, _compArcTrackUseCustomLight.value)
+        settingsJson.put(KEY_ELEM_COMP_ARC_TRACK_USE_CUSTOM_DARK, _compArcTrackUseCustomDark.value)
+        settingsJson.put(KEY_ELEM_COMP_ARC_TRACK_CUSTOM_COLOR_LIGHT, _compArcTrackCustomColorLight.value)
+        settingsJson.put(KEY_ELEM_COMP_ARC_TRACK_CUSTOM_COLOR_DARK, _compArcTrackCustomColorDark.value)
+
+        // Ensure current style-scoped keys in quickpanel_prefs are also mirrored into JSON
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val stylePrefix = "style_${_panelStyle.value.id}_"
+        for ((k, v) in prefs.all) {
+            if (!k.startsWith(stylePrefix)) continue
+            when (v) {
+                is Boolean -> settingsJson.put(k, v)
+                is Int -> settingsJson.put(k, v)
+                is Long -> settingsJson.put(k, v)
+                is Float -> settingsJson.put(k, v.toDouble())
+                is String -> settingsJson.put(k, v)
+            }
+        }
+    }
+
+    fun importSettingsJson(context: Context, jsonString: String): Boolean {
+        return try {
+            val json = org.json.JSONObject(jsonString)
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val editor = prefs.edit()
+            val keys = json.keys()
+            while (keys.hasNext()) {
+                val key = keys.next()
+                if (json.isNull(key)) continue
+                writeJsonValueToEditor(editor, key, json.get(key))
+            }
+            editor.apply()
+            init(context)
+            true
+        } catch (e: Exception) {
+            e.printStackTrace()
+            false
+        }
+    }
+
+    fun setQsBackgroundColor(context: Context, color: Int?) {
+        _qsBackgroundColor.value = color
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val editor = prefs.edit()
+        if (color != null) {
+            editor.putInt(KEY_QS_BACKGROUND_COLOR, color)
+        } else {
+            editor.remove(KEY_QS_BACKGROUND_COLOR)
+        }
+        editor.apply()
+    }
+
+    fun setQsPanelBackgroundColor(context: Context, color: Int?) {
+        _qsPanelBackgroundColor.value = color
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val editor = prefs.edit()
+        if (color != null) {
+            editor.putInt(KEY_QS_PANEL_BACKGROUND_COLOR, color)
+        } else {
+            editor.remove(KEY_QS_PANEL_BACKGROUND_COLOR)
+        }
+        editor.apply()
+    }
+
+    fun setQsBackgroundCorner(context: Context, corner: Float) {
+        _qsBackgroundCorner.value = corner
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putFloat(KEY_QS_BACKGROUND_CORNER, corner)
+            .putFloat(getStyleKey(KEY_QS_BACKGROUND_CORNER), corner)
+            .putBoolean(getStyleKey(KEY_STYLE_INITIALIZED), true)
+            .apply()
+    }
+}
