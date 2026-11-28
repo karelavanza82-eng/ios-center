@@ -1,5 +1,6 @@
 import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
 import java.io.File
+import java.util.Base64
 
 plugins {
   alias(libs.plugins.android.application)
@@ -19,7 +20,7 @@ val hasReleaseSigning = !releaseStoreBase64.isNullOrBlank() &&
     !releaseKeyPassword.isNullOrBlank()
 if (hasReleaseSigning) {
   releaseStoreFile.parentFile.mkdirs()
-  releaseStoreFile.writeBytes(java.util.Base64.getDecoder().decode(releaseStoreBase64))
+  releaseStoreFile.writeBytes(Base64.getDecoder().decode(releaseStoreBase64))
 }
 
 android {
